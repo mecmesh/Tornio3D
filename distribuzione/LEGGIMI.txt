@@ -1,0 +1,19 @@
+SIMULATORE DI TORNIO PARALLELO 3D
+ISI Garfagnana - ideato da Federico Celli
+==========================================================
+
+COSA C'E' IN QUESTA CARTELLA
+----------------------------
+  Tornio3D.html                il simulatore (un solo file, funziona anche senza internet)
+  LEGGIMI.txt                  queste istruzioni
+
+
+1. COME SI APRE
+---------------
+  - Scarica il file Tornio3D.html su PC.	
+  - Serve Google Chrome oppure Microsoft Edge.
+  - Doppio clic su Tornio3D.html.
+  - Se si apre con un altro programma: tasto destro su Tornio3D.html
+    -> Apri con -> Google Chrome (oppure Microsoft Edge).
+  - Internet NON serve.
+

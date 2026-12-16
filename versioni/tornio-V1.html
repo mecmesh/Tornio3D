@@ -1,0 +1,1954 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Simulatore 3D – Tornio Parallelo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#14171c;--panel:#181c22;--line:#2c333d;--txt:#dfe4ea;--muted:#8a96a3;--acc:#f0a020;--ok:#3ecf6e;--bad:#ff5050}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif}
+#c{position:fixed;left:0;top:0;right:340px;bottom:0;display:block}
+#panel{position:fixed;top:0;right:0;bottom:0;width:340px;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:10px 12px 30px}
+#panel h1{font-size:17px;margin:2px 0 8px;letter-spacing:.3px}
+#panel h1 small{color:var(--muted);font-weight:400;font-size:12px}
+section{border:1px solid var(--line);border-radius:8px;padding:8px 10px 10px;margin:0 0 9px;background:#1d2229}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--acc);margin:0 0 7px}
+button{background:#2a313b;color:var(--txt);border:1px solid #3a434f;border-radius:6px;padding:6px 8px;font:inherit;cursor:pointer;user-select:none}
+button:hover{background:#343d49}
+button:active{background:#3f4a58}
+button.on{background:#2f5d3f;border-color:#3ecf6e}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}
+.btnrow button{flex:1 1 auto}
+.big{font-weight:600;padding:9px 8px}
+.go{background:#24502f;border-color:#2f7a44}
+.go.running{background:#6a2a2a;border-color:#a33}
+.estop{background:#a51515;border-color:#ff3b3b;color:#fff;font-weight:800;letter-spacing:.5px}
+.estop.active{background:#f2c200;color:#000}
+label{color:#c6ced8}
+.slider{margin:6px 0}
+.slider label{display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=number],select{background:#11151a;color:var(--txt);border:1px solid #3a434f;border-radius:5px;padding:4px 6px;font:inherit;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 90px;gap:5px 8px;align-items:center;margin:4px 0}
+.chk{display:flex;align-items:center;gap:6px;margin:5px 0}
+.hint{color:var(--muted);font-size:12px;margin-top:4px}
+.jog{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:4px 0 6px}
+.jog button{padding:8px 2px;font-size:15px;line-height:1.1}
+.jog button small{display:block;font-size:10px;color:var(--muted)}
+.jog .blank{visibility:hidden}
+.sub{border-top:1px dashed var(--line);margin-top:8px;padding-top:6px}
+.sub b{color:#cfd7e0}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tools button{text-align:left;padding:7px 8px;line-height:1.2}
+.tools button b{color:var(--acc);margin-right:4px}
+.tools button small{display:block;color:var(--muted);font-size:11px}
+.tools button.active{background:#4a3a14;border-color:#f0a020}
+.help ul{margin:0;padding-left:16px;color:#b6c0cb}
+.help li{margin:2px 0}
+kbd{background:#2a313b;border:1px solid #444e5b;border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px}
+#dro{position:fixed;left:12px;top:12px;width:260px;background:rgba(10,12,14,.88);border:1px solid #333b44;border-radius:10px;padding:10px 12px;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#dro .t{font-size:10px;letter-spacing:1.5px;color:#7d8a96;margin-bottom:4px}
+#dro .r{display:flex;justify-content:space-between;align-items:baseline}
+#dro .ax{color:#f0a020;font-weight:700;font-size:20px;font-family:Consolas,monospace}
+#dro .v{color:#4dff88;font:700 28px Consolas,"Courier New",monospace;text-shadow:0 0 8px rgba(77,255,136,.45)}
+#dro .s{display:flex;justify-content:space-between;font:13px Consolas,monospace;color:#b9c4cf;margin-top:2px}
+#dro .s b{color:#fff}
+#dro .tool{margin-top:6px;padding:4px 6px;background:#2a2410;border:1px solid #6b5418;border-radius:5px;font:700 12px Consolas,monospace;color:#ffd060}
+.bar{height:8px;background:#222a31;border-radius:4px;overflow:hidden;margin-top:7px}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,#3ecf6e,#f0c020 70%,#ff4040);transition:width .1s}
+#status{margin-top:7px;font:700 12px Consolas,monospace;color:#f0a020;letter-spacing:.5px}
+#toast{position:fixed;left:calc((100% - 340px)/2);transform:translateX(-50%);bottom:24px;background:rgba(15,18,22,.95);border:1px solid #444;border-radius:8px;padding:9px 16px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;max-width:62%;text-align:center}
+#toast.show{opacity:1}
+#toast.bad{border-color:#ff4d4d;color:#ff9a9a}
+#toast.ok{border-color:#3ecf6e;color:#9dffc0}
+.dim{background:rgba(10,12,14,.82);color:#ffd24a;font:600 11px Consolas,monospace;padding:1px 5px;border:1px solid #7a6320;border-radius:3px;white-space:nowrap}
+.dim.in{color:#5fe0ff;border-color:#1f6f88}
+.dim.tot{color:#fff;border-color:#888}
+#measList table{width:100%;border-collapse:collapse;font:12px Consolas,monospace;margin-top:6px}
+#measList td,#measList th{padding:2px 4px;border-bottom:1px solid #2c333d;text-align:right}
+#measList th{color:#8a96a3;font-weight:400}
+#measList td:first-child,#measList th:first-child{text-align:left}
+#measList .in td{color:#5fe0ff}
+.dials{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dialbox{background:#161a20;border:1px solid #2c333d;border-radius:8px;padding:6px;text-align:center}
+.dialbox .dt{font-size:11px;color:#f0a020;font-weight:700;letter-spacing:.5px}
+.dialbox svg{width:118px;height:118px;display:block;margin:2px auto;cursor:ns-resize}
+.dialbox .dr{font:12px Consolas,monospace;color:#4dff88;margin-bottom:4px}
+.dialbox .dv{font:10px Consolas,monospace;color:#8a96a3}
+.tight{gap:3px;margin:3px 0}
+.tight button{padding:4px 2px;font-size:12px}
+.goto{display:grid;grid-template-columns:1fr auto;gap:4px;margin-top:4px}
+.goto button{padding:4px 6px;font-size:12px}
+#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.8);border:1px solid #555;color:#fff;padding:3px 8px;border-radius:5px;font-size:12px;display:none;white-space:nowrap}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#aaa;background:var(--bg);z-index:10}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="loading">Caricamento simulatore…</div>
+<canvas id="c"></canvas>
+
+<div id="dro">
+  <div class="t">VISUALIZZATORE QUOTE</div>
+  <div class="r"><span class="ax">X⌀</span><span class="v" id="droX">0.000</span></div>
+  <div class="r"><span class="ax">Z</span><span class="v" id="droZ">0.000</span></div>
+  <div class="s"><span>S</span><span><b id="droS">0</b> giri/min</span></div>
+  <div class="s"><span>Vc</span><span><b id="droVc">0</b> m/min</span></div>
+  <div class="s"><span>F</span><span><b id="droF">0</b> mm/min</span></div>
+  <div class="s" id="droQrow" style="display:none"><span>Punta Z</span><span><b id="droQ">0</b> mm</span></div>
+  <div class="bar"><div id="loadBar"></div></div>
+  <div class="s"><span>Carico mandrino</span><span id="loadTxt">0%</span></div>
+  <div class="tool" id="droT">T1</div>
+  <div id="status">PRONTO</div>
+</div>
+
+<div id="panel">
+  <h1>Tornio parallelo <small>· simulatore 3D</small></h1>
+
+  <section>
+    <h2>Mandrino</h2>
+    <div class="btnrow">
+      <button id="btnSpindle" class="big go">▶ Avvia mandrino</button>
+      <button id="btnEstop" class="big estop">STOP EMERG.</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="chkRev"> Rotazione inversa (M4)</label>
+    <div class="slider"><label><span>Velocità</span><span><b id="rpmVal">600</b> giri/min</span></label>
+      <input type="range" id="rpm" min="50" max="2500" step="10" value="600"></div>
+    <div class="hint" id="vcHint"></div>
+  </section>
+
+  <section>
+    <h2>Torretta portautensili (4 posizioni)</h2>
+    <div class="tools" id="toolBtns"></div>
+    <div class="hint">La torretta ruota solo se c'è spazio: gli utensili descrivono un cerchio di circa 180 mm. Allontana il carro (X+ o Z+) prima di cambiare. Tasti <kbd>1</kbd>–<kbd>4</kbd>.</div>
+  </section>
+
+  <section>
+    <h2>Movimento manuale (volantini)</h2>
+    <div class="jog">
+      <button class="blank"></button>
+      <button data-jog="0,-1">▲<small>X− verso l'asse</small></button>
+      <button class="blank"></button>
+      <button data-jog="-1,0">◀<small>Z− verso mandrino</small></button>
+      <button class="blank"></button>
+      <button data-jog="1,0">▶<small>Z+ verso contropunta</small></button>
+      <button class="blank"></button>
+      <button data-jog="0,1">▼<small>X+ allontana</small></button>
+      <button class="blank"></button>
+    </div>
+    <div class="grid2"><label>Velocità jog</label>
+      <select id="jogSpeed"><option value="1">Fine 1 mm/s</option><option value="10" selected>10 mm/s</option><option value="60">Rapido 60 mm/s</option></select></div>
+    <div class="btnrow"><button id="btnZeroZ">Azzera Z sulla faccia del pezzo</button></div>
+  </section>
+
+  <section>
+    <h2>Tamburi graduati</h2>
+    <div class="dials">
+      <div class="dialbox">
+        <div class="dt">CARRO · Z</div>
+        <svg id="dialZ" viewBox="-60 -60 120 120"></svg>
+        <div class="dr" id="dialZr">0 div</div>
+        <div class="btnrow tight"><button data-dz="-10">◀10</button><button data-dz="-1">◀1</button><button data-dz="1">1▶</button><button data-dz="10">10▶</button></div>
+        <div class="dv">1 div = 0,1 mm · ◀ verso mandrino</div>
+        <div class="goto"><input type="number" id="goZ" step="0.1" placeholder="Z"><button id="goZbtn">Vai a Z</button></div>
+      </div>
+      <div class="dialbox">
+        <div class="dt">TRASVERSALE · X⌀</div>
+        <svg id="dialX" viewBox="-60 -60 120 120"></svg>
+        <div class="dr" id="dialXr">0 div</div>
+        <div class="btnrow tight"><button data-dx="10">▲10</button><button data-dx="1">▲1</button><button data-dx="-1">▼1</button><button data-dx="-10">▼10</button></div>
+        <div class="dv">1 div = 0,05 mm sul ⌀ · ▲ verso l'asse</div>
+        <div class="goto"><input type="number" id="goX" step="0.05" placeholder="⌀"><button id="goXbtn">Vai a ⌀</button></div>
+      </div>
+    </div>
+    <div class="btnrow"><button id="dialZero">Azzera i tamburi</button></div>
+    <div class="hint">Ogni scatto sposta l'utensile di una quantità esatta, alla velocità jog. Rotella del mouse sul tamburo: 1 divisione (Shift: 10). Le letture crescono avanzando in taglio, come sul tornio vero.</div>
+  </section>
+
+  <section>
+    <h2>Avanzamento automatico</h2>
+    <div class="slider"><label><span>Avanzamento f</span><span><b id="feedVal">0.15</b> mm/giro</span></label>
+      <input type="range" id="feed" min="0.03" max="0.6" step="0.01" value="0.15"></div>
+    <div class="btnrow">
+      <button id="afL">◀ Longitudinale</button>
+      <button id="afR">Longitudinale ▶</button>
+    </div>
+    <div class="btnrow">
+      <button id="afIn">▲ Trasversale</button>
+      <button id="afOut">▼ Trasversale</button>
+      <button id="afStop">■ Stop</button>
+    </div>
+    <div class="grid2">
+      <label class="chk" style="margin:0"><input type="checkbox" id="chkStop"> Battuta a Z =</label>
+      <input type="number" id="stopZ" value="-60" step="1">
+    </div>
+    <div class="hint">L'avanzamento è legato alla rotazione del mandrino (barra): a mandrino fermo il carro non avanza.</div>
+  </section>
+
+  <section>
+    <h2>Contropunta</h2>
+    <div class="grid2"><label>Attrezzo nel cannotto</label>
+      <select id="tsTool"><option value="center">Punta rotante</option><option value="cd">Punta da centri A3,15 (60°)</option><option value="8">Punta elicoidale ⌀8</option><option value="12">Punta elicoidale ⌀12</option><option value="16" selected>Punta elicoidale ⌀16</option><option value="20">Punta elicoidale ⌀20</option></select></div>
+    <div class="btnrow"><button id="btnTail">Avvicina contropunta</button></div>
+    <div class="btnrow"><button data-quill="-1">◀ Avanza cannotto</button><button data-quill="1">Ritira ▶</button></div>
+    <div class="grid2"><label>Profondità foratura (mm)</label><input type="number" id="drillDepth" value="50" step="1" min="1"></div>
+    <div class="btnrow"><button id="btnDrill">▶ Fora (automatico)</button></div>
+    <div class="hint">Per lavorare gli interni col bareno (T3) devi prima forare il pezzo. Corsa del cannotto 180 mm. Tasti <kbd>Q</kbd> avanza / <kbd>E</kbd> ritira.</div>
+  </section>
+
+  <section>
+    <h2>Cicli automatici</h2>
+    <b>Sgrossatura cilindrica · T1</b>
+    <div class="grid2"><label>Diametro finale ⌀ (mm)</label><input type="number" id="cyD" value="40" step="0.5" min="1"></div>
+    <div class="grid2"><label>Lunghezza (mm)</label><input type="number" id="cyL" value="60" step="1" min="1"></div>
+    <div class="grid2"><label>Passata ap (mm)</label><input type="number" id="cyAp" value="1.5" step="0.1" min="0.1"></div>
+    <div class="btnrow"><button id="cyRough">▶ Sgrossatura</button></div>
+    <div class="sub"><b>Sfacciatura · T1</b>
+      <div class="grid2"><label>Asporto (mm)</label><input type="number" id="cyFace" value="1" step="0.5" min="0.5"></div>
+      <div class="btnrow"><button id="cyFaceGo">▶ Sfacciatura</button></div>
+    </div>
+    <div class="sub"><b>Gola · T2</b>
+      <div class="grid2"><label>Z inizio gola (mm)</label><input type="number" id="gZ" value="-40" step="1"></div>
+      <div class="grid2"><label>Larghezza (mm)</label><input type="number" id="gW" value="8" step="0.5" min="3"></div>
+      <div class="grid2"><label>Diametro fondo ⌀</label><input type="number" id="gD" value="34" step="0.5" min="1"></div>
+      <div class="btnrow"><button id="cyGroove">▶ Gola</button></div>
+    </div>
+    <div class="sub"><b>Troncatura · T2</b>
+      <div class="grid2"><label>Posizione Z (mm)</label><input type="number" id="cyPart" value="-80" step="1"></div>
+      <div class="btnrow"><button id="cyPartGo">▶ Troncatura</button></div>
+    </div>
+    <div class="sub"><b>Alesatura interna · T3</b>
+      <div class="grid2"><label>Diametro foro ⌀ (mm)</label><input type="number" id="aD" value="24" step="0.5" min="8"></div>
+      <div class="grid2"><label>Profondità (mm)</label><input type="number" id="aP" value="30" step="1" min="1"></div>
+      <div class="grid2"><label>Passata ap (mm)</label><input type="number" id="aAp" value="1" step="0.1" min="0.1"></div>
+      <div class="btnrow"><button id="cyBore">▶ Alesatura</button></div>
+    </div>
+    <div class="sub"><b>Godronatura · T4</b>
+      <div class="grid2"><label>Lunghezza (mm)</label><input type="number" id="kL" value="30" step="1" min="5"></div>
+      <div class="btnrow"><button id="cyKnurl">▶ Godronatura</button></div>
+    </div>
+    <div class="btnrow"><button id="cyStop">■ Interrompi ciclo</button></div>
+    <div class="hint">I cicli cambiano utensile da soli (con allontanamento di sicurezza).</div>
+  </section>
+
+  <section>
+    <h2>Pezzo</h2>
+    <div class="grid2"><label>Materiale</label>
+      <select id="mat"><option value="acciaio">Acciaio C40</option><option value="alluminio">Alluminio 6082</option><option value="ottone">Ottone CuZn39Pb3</option><option value="inox">Inox AISI 304</option></select></div>
+    <div class="slider"><label><span>Diametro grezzo</span><span><b id="diaVal">50</b> mm</span></label>
+      <input type="range" id="dia" min="20" max="80" step="2" value="50"></div>
+    <div class="slider"><label><span>Lunghezza grezzo</span><span><b id="lenVal">230</b> mm</span></label>
+      <input type="range" id="len" min="50" max="400" step="5" value="230"></div>
+    <div class="slider"><label><span>Presa nelle griffe</span><span><b id="gripVal">30</b> mm</span></label>
+      <input type="range" id="grip" min="10" max="60" step="5" value="30"></div>
+    <div class="hint" id="overhangHint"></div>
+    <div class="btnrow"><button id="btnNew">⟲ Nuovo pezzo</button><button id="btnFlip">⇄ Capovolgi pezzo</button></div>
+    <div class="hint">Capovolgi: il pezzo viene girato e serrato dall'altra parte con la presa impostata, così lavori la seconda faccia. Ferma prima il mandrino e allontana la contropunta.</div>
+    <div class="btnrow"><button id="btnCool">💧 Refrigerante</button><button id="btnClean">🧹 Pulisci trucioli</button></div>
+    <div class="grid2"><label>Ugello refrigerante</label>
+      <select id="hosePos"><option value="sopra">Da sopra</option><option value="fronte">Dal davanti</option><option value="lato">Di lato</option><option value="ritirato">Ritirato (fuori ingombro)</option></select></div>
+  </section>
+
+  <section>
+    <h2>Misura pezzo</h2>
+    <div class="btnrow"><button id="btnMeasure">📏 Mostra quote sul pezzo (M)</button></div>
+    <div class="hint">Con le quote attive, passa il mouse sul pezzo: il calibro virtuale legge ⌀ e Z nel punto indicato.</div>
+    <div id="measList"></div>
+  </section>
+
+  <section>
+    <h2>Vista</h2>
+    <div class="btnrow">
+      <button data-view="op">Operatore</button><button data-view="tool">Utensile</button>
+      <button data-view="turret">Torretta</button><button data-view="top">Dall'alto</button><button data-view="all">Macchina</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="chkFollow"> Segui l'utensile</label>
+    <label class="chk"><input type="checkbox" id="chkNames" checked> Nomi dei componenti al passaggio del mouse</label>
+    <label class="chk"><input type="checkbox" id="chkSound" checked> Audio</label>
+  </section>
+
+  <section class="help">
+    <h2>Comandi da tastiera</h2>
+    <ul>
+      <li><kbd>←</kbd><kbd>→</kbd> carro longitudinale (Z) · <kbd>↑</kbd><kbd>↓</kbd> slitta trasversale (X)</li>
+      <li><kbd>Shift</kbd> rapido · <kbd>Ctrl</kbd> fine</li>
+      <li><kbd>1</kbd>–<kbd>4</kbd> cambio utensile</li>
+      <li><kbd>Spazio</kbd> avvia / ferma mandrino</li>
+      <li><kbd>F</kbd> avanzamento longitudinale ◀ · <kbd>S</kbd> stop avanz.</li>
+      <li><kbd>Q</kbd>/<kbd>E</kbd> cannotto contropunta</li>
+      <li><kbd>C</kbd> refrigerante · <kbd>N</kbd> nuovo pezzo · <kbd>Esc</kbd> emergenza</li>
+      <li>Mouse: sinistro ruota, destro sposta, rotella zoom. Il fungo rosso sulla testa è cliccabile.</li>
+    </ul>
+  </section>
+</div>
+
+<div id="toast"></div>
+<div id="tip"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ============================================================ COSTANTI
+// Unità: mm. Asse mandrino = asse X del mondo. L'utensile lavora dal lato operatore (+z).
+// "rad" = distanza della punta utensile dall'asse (X⌀ = 2·rad).
+const BED_TOP = -200, FLOOR_Y = -900, TRAY_Y = -600;
+const JAW_FACE = 20;
+const SEG = 0.5;
+const RAPID = 120;
+const CX_MIN = 0, CX_MAX = 800, CZ_MIN = 60, CZ_MAX = 280;   // corse del centro torretta
+const TS_PARK = 880;
+const QUILL_TRAVEL = 180;     // corsa massima del cannotto (mm)
+const PANEL_W = 340;
+const X = i => S.xL + i*SEG;   // S.xL = estremità sinistra del pezzo (dentro il mandrino)
+
+const MATERIALS = {
+  acciaio:   { name:'Acciaio C40',    vc:[120,220], raw:[0.26,0.24,0.23], cut:[0.80,0.82,0.85], chip:['#5b6fa0','#b08a4a','#9aa0a8','#6c5a8a'], chipScale:1.2, maxAp:6,  mrr:1200 },
+  alluminio: { name:'Alluminio 6082', vc:[250,600], raw:[0.62,0.64,0.67], cut:[0.92,0.93,0.95], chip:['#d5d9de','#bfc5cb','#e6e9ec'], chipScale:1.8, maxAp:10, mrr:4000 },
+  ottone:    { name:'Ottone',         vc:[150,350], raw:[0.50,0.38,0.18], cut:[0.95,0.77,0.40], chip:['#d9b45c','#c7973c','#e3c374'], chipScale:0.6, maxAp:8,  mrr:2500 },
+  inox:      { name:'Inox AISI 304',  vc:[80,150],  raw:[0.45,0.45,0.47], cut:[0.84,0.85,0.87], chip:['#a08f6a','#8a8f98','#6a6f9a'], chipScale:1.0, maxAp:4,  mrr:700 },
+};
+
+// Utensili: coordinate nel "sistema punta" (x verso contropunta, r verso l'operatore).
+// tip = posizione della punta rispetto al centro torretta (stazione attiva).
+// boxes = ingombri del corpo utensile (mat:true → controllati anche contro il pezzo).
+const TOOLS = [
+  { id:'T1', short:'Sgrossatore', name:'Sgrossatore esterno 95°', kind:'ext', tip:[-43,-80], zone:[-1,1], maxAp:99, rMin:0,
+    boxes:[ { x:[1.2,20], r:[3,25], mat:true, msg:'Il portainserto urta il pezzo: il T1 lavora verso il mandrino o in sfacciatura (per le gole usa il T2)' },
+            { x:[0,22],   r:[25,130], mat:true, msg:'Il portainserto urta il pezzo' },
+            { x:[-1,13],  r:[0,3] }, { x:[1,17], r:[3,14] }, { x:[0,20], r:[14,25] } ] },
+  { id:'T2', short:'Gole / troncatore', name:'Utensile per gole e troncatura (3 mm)', kind:'ext', tip:[-43,-80], zone:[0,3], maxAp:2, rMin:0,
+    boxes:[ { x:[0,20], r:[22,130], mat:true, msg:'Il portalama urta il pezzo: profondità massima della gola 22 mm' },
+            { x:[0,3],  r:[0,22] } ] },
+  { id:'T3', short:'Bareno interni', name:'Bareno per interni ⌀12', kind:'int', tip:[-153,-68], zone:[-1,1], maxAp:3, rMin:4,
+    boxes:[ { x:[1.5,112], r:[-13,-1.2], mat:true, msg:'Il bareno urta il pezzo: foro troppo piccolo o non abbastanza profondo (fora prima con la contropunta)' },
+            { x:[110,130], r:[-17,120], mat:true, msg:'Il portabareno urta il pezzo (sbalzo massimo 110 mm)' },
+            { x:[-1,2],    r:[-4,0.5] } ] },
+  { id:'T4', short:'Godronatore', name:'Godronatore (zigrinatura)', kind:'knurl', tip:[-48,-80], zone:[-5,5], maxAp:99, rMin:0,
+    boxes:[ { x:[-7,25], r:[14,130], mat:true, msg:'La testa del godronatore urta il pezzo' },
+            { x:[-5,5],  r:[0,14] } ] },
+];
+let REACH = 0;
+TOOLS.forEach(T => {
+  T.boxes.forEach(b => { for (const bx_ of b.x) for (const br of b.r) REACH = Math.max(REACH, Math.hypot(bx_ + T.tip[0], br + T.tip[1])); });
+  T.boxes.push({ x:[-T.tip[0]-45, -T.tip[0]+45], r:[-T.tip[1]-45, -T.tip[1]+45], mat:true, msg:'La torretta urta il pezzo!' });
+});
+REACH += 5;
+
+// ============================================================ STATO
+const S = {
+  mat:'acciaio', R0:25, Rg:25, xL:-10, rawLeft:true, rawRight:null, L:230, ro:null, ri:null, kn:null, nSeg:0, z0:220,
+  tool:0, tipX:250, rad:40,
+  turret:{ angle:0, from:0, to:0, phase:null, t:0 },
+  rpmSet:600, rpm:0, running:false, reverse:false, estop:false,
+  feed:0.15, autoFeed:null, stopEnabled:false, stopZ:-60,
+  coolant:false, sound:true, measure:false, hosePos:'sopra', dial:{ zz:0, zx:0 }, dialTarget:null, jogV:0, follow:false, names:true,
+  ts:{ mode:'drill', cd:false, dR:8, dLen:160, qFront:240, base:TS_PARK, baseTarget:TS_PARK, ext:0, engaged:false, leaving:false, auto:null },
+  cycle:null, spin:0, lead:0, cutRate:0, load:0, knPen:0,
+};
+let frameVol = 0, dirty = true, lastBuild = 0, pieces = 0, chipSpot = null;
+
+// ============================================================ RENDERER / SCENA
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none';
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1c2026);
+scene.fog = new THREE.Fog(0x1c2026, 3500, 9000);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+
+const camera = new THREE.PerspectiveCamera(40, 1, 5, 20000);
+camera.position.set(330, 200, 760);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(190, -40, 60);
+controls.enableDamping = true;
+controls.minDistance = 40; controls.maxDistance = 4500;
+
+function resize(){
+  const w = Math.max(200, innerWidth - PANEL_W), h = innerHeight;
+  renderer.setSize(w, h, false);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  labelRenderer.setSize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3530, 0.45));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(600, 1600, 1000); sun.target.position.set(300, -300, 0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-1200, right:1200, top:1200, bottom:-1200, near:200, far:4000 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5;
+scene.add(sun, sun.target);
+const lamp = new THREE.SpotLight(0xfff1d6, 2.5, 0, Math.PI/6, 0.6, 0);
+lamp.position.set(120, 420, 260); lamp.target.position.set(180, 0, 30);
+scene.add(lamp, lamp.target);
+
+// ============================================================ MATERIALI
+const M = {
+  paint:   new THREE.MeshStandardMaterial({ color:0x4f6b5c, roughness:0.55, metalness:0.15 }),
+  paintD:  new THREE.MeshStandardMaterial({ color:0x2f3a35, roughness:0.6,  metalness:0.15 }),
+  paintL:  new THREE.MeshStandardMaterial({ color:0x6a8073, roughness:0.5,  metalness:0.1, side:THREE.DoubleSide }),
+  steel:   new THREE.MeshStandardMaterial({ color:0xc8cfd7, roughness:0.25, metalness:0.95 }),
+  chuck:   new THREE.MeshStandardMaterial({ color:0x9aa2ab, roughness:0.35, metalness:0.9 }),
+  dark:    new THREE.MeshStandardMaterial({ color:0x4a5058, roughness:0.45, metalness:0.8 }),
+  post:    new THREE.MeshStandardMaterial({ color:0x50565f, roughness:0.32, metalness:0.85 }),
+  holder:  new THREE.MeshStandardMaterial({ color:0x24272c, roughness:0.4,  metalness:0.6 }),
+  black:   new THREE.MeshStandardMaterial({ color:0x15171a, roughness:0.45, metalness:0.2 }),
+  red:     new THREE.MeshStandardMaterial({ color:0xd01818, roughness:0.4,  metalness:0.1 }),
+  yellow:  new THREE.MeshStandardMaterial({ color:0xf2c200, roughness:0.5,  metalness:0.1 }),
+  carbide: new THREE.MeshStandardMaterial({ color:0xc8a640, roughness:0.3,  metalness:0.8 }),
+  carbideG:new THREE.MeshStandardMaterial({ color:0x6b6e74, roughness:0.35, metalness:0.8 }),
+  hose:    new THREE.MeshStandardMaterial({ color:0x2a6fd8, roughness:0.5,  metalness:0.1 }),
+};
+function canvasTex(w, h, draw){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const threadTex = canvasTex(64, 64, (g) => {
+  g.fillStyle = '#9aa1a9'; g.fillRect(0,0,64,64);
+  g.strokeStyle = '#3b4046'; g.lineWidth = 12;
+  for (const k of [-64, 0, 64]) { g.beginPath(); g.moveTo(k, 64); g.lineTo(k+64, 0); g.stroke(); }
+});
+threadTex.repeat.set(1, 215);
+const keyTex = canvasTex(64, 8, (g) => { g.fillStyle = '#a7aeb6'; g.fillRect(0,0,64,8); g.fillStyle = '#2a2e33'; g.fillRect(0,0,7,8); });
+const knurlTex = canvasTex(64, 64, (g) => {
+  g.fillStyle = '#9aa1a9'; g.fillRect(0,0,64,64); g.strokeStyle = '#3a3f45'; g.lineWidth = 3;
+  for (let k = -64; k <= 64; k += 8) { g.beginPath(); g.moveTo(k,0); g.lineTo(k+64,64); g.stroke(); g.beginPath(); g.moveTo(k+64,0); g.lineTo(k,64); g.stroke(); }
+});
+knurlTex.repeat.set(1, 4);
+const drillTex = canvasTex(64, 64, (g) => {
+  g.fillStyle = '#7d8187'; g.fillRect(0,0,64,64); g.strokeStyle = '#2b2e33'; g.lineWidth = 16;
+  for (const k of [-64, -32, 0, 32, 64]) { g.beginPath(); g.moveTo(k, 64); g.lineTo(k+64, 0); g.stroke(); }
+});
+const floorTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#5b5e60'; g.fillRect(0,0,w,h);
+  for (let i = 0; i < 9000; i++) { const v = 70 + Math.random()*40|0; g.fillStyle = `rgba(${v},${v},${v+3},.35)`; g.fillRect(Math.random()*w, Math.random()*h, 2, 2); }
+  g.strokeStyle = 'rgba(30,30,30,.6)'; g.lineWidth = 3; g.strokeRect(0,0,w,h);
+});
+floorTex.repeat.set(10, 10);
+const labelTex = canvasTex(512, 256, (g) => {
+  g.fillStyle = '#22262b'; g.fillRect(0,0,512,256);
+  g.strokeStyle = '#c9a227'; g.lineWidth = 6; g.strokeRect(8,8,496,240);
+  g.fillStyle = '#e8c547'; g.font = 'bold 66px Arial'; g.fillText('TP-400', 30, 90);
+  g.fillStyle = '#dfe4ea'; g.font = '28px Arial'; g.fillText('TORNIO PARALLELO', 30, 135);
+  g.font = '20px monospace'; g.fillStyle = '#9fb0bf';
+  g.fillText('giri/min 50 – 2500', 30, 180); g.fillText('Ø tornibile 400 · L 1000', 30, 215);
+});
+
+// ============================================================ HELPER GEOMETRIE
+function shade(m){ m.castShadow = true; m.receiveShadow = true; return m; }
+function bx(x0,x1,y0,y1,z0,z1,mat,parent,part){
+  const m = shade(new THREE.Mesh(new THREE.BoxGeometry(x1-x0, y1-y0, z1-z0), mat));
+  m.position.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2);
+  if (part) m.userData.part = part; parent.add(m); return m;
+}
+function cylX(rPlusX, rMinusX, len, mat, seg=48){ const g = new THREE.CylinderGeometry(rPlusX, rMinusX, len, seg); g.rotateZ(-Math.PI/2); return shade(new THREE.Mesh(g, mat)); }
+function cylZ(r1, r2, len, mat, seg=32){ const g = new THREE.CylinderGeometry(r1, r2, len, seg); g.rotateX(Math.PI/2); return shade(new THREE.Mesh(g, mat)); }
+function cylY(r1, r2, len, mat, seg=24){ return shade(new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, seg), mat)); }
+function tag(obj, name){ obj.traverse(o => { if (o.isMesh && !o.userData.part) o.userData.part = name; }); return obj; }
+function at(obj, x, y, z, parent){ obj.position.set(x, y, z); parent.add(obj); return obj; }
+// blocco a pianta quadrata con spigoli verticali smussati (asse Y), da y0 a y1
+function chamferBlock(w, d, y0, y1, c, mat){
+  const s = new THREE.Shape(), hw = w/2, hd = d/2;
+  s.moveTo(-hw+c,-hd); s.lineTo(hw-c,-hd); s.lineTo(hw,-hd+c); s.lineTo(hw,hd-c); s.lineTo(hw-c,hd); s.lineTo(-hw+c,hd); s.lineTo(-hw,hd-c); s.lineTo(-hw,-hd+c); s.closePath();
+  const bev = 1.2;
+  const g = new THREE.ExtrudeGeometry(s, { depth:Math.max(0.1, y1-y0-2*bev), bevelEnabled:true, bevelThickness:bev, bevelSize:bev, bevelSegments:1 });
+  g.rotateX(-Math.PI/2); g.translate(0, y0 + bev, 0);
+  return shade(new THREE.Mesh(g, mat));
+}
+function dialTex(divs, every){
+  const t = canvasTex(1024, 64, (g, w, h) => {
+    g.fillStyle = '#c3c9d0'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#15181c'; g.fillStyle = '#15181c'; g.font = 'bold 20px Arial'; g.textAlign = 'center';
+    for (let i = 0; i < divs; i++) {
+      const x = (i + 0.5)/divs*w, major = i % every === 0, mid = i % (every/2) === 0;
+      g.lineWidth = major ? 3 : 1.5;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, major ? 30 : mid ? 22 : 14); g.stroke();
+      if (major) g.fillText(String(i), x, 56);
+    }
+  });
+  t.wrapS = THREE.RepeatWrapping; return t;
+}
+function makeHandwheel(R, divs = 0, every = 10){
+  const g = new THREE.Group();
+  g.add(shade(new THREE.Mesh(new THREE.TorusGeometry(R, R*0.085, 12, 48), M.steel)));
+  g.add(cylZ(R*0.2, R*0.2, R*0.35, M.steel));
+  if (divs) {
+    const dm = new THREE.MeshStandardMaterial({ map:dialTex(divs, every), metalness:0.6, roughness:0.35 });
+    const dg = new THREE.CylinderGeometry(R*0.42, R*0.42, R*0.3, 96, 1, false); dg.rotateX(Math.PI/2);
+    const dial = shade(new THREE.Mesh(dg, [dm, M.chuck, M.chuck])); dial.position.z = -R*0.25; g.add(dial);
+  } else { const dial = cylZ(R*0.32, R*0.32, R*0.18, M.chuck); dial.position.z = -R*0.2; g.add(dial); }
+  for (let i = 0; i < 3; i++) {
+    const a = i*2*Math.PI/3, sp = cylY(R*0.04, R*0.055, R, M.steel, 10);
+    sp.position.set(Math.cos(a)*R/2, Math.sin(a)*R/2, 0); sp.rotation.z = a - Math.PI/2; g.add(sp);
+  }
+  const h = cylZ(R*0.08, R*0.1, R*0.7, M.black, 14); h.position.set(R*0.9, 0, R*0.38); g.add(h);
+  return g;
+}
+function makeLever(len, knob = M.black){
+  const g = new THREE.Group();
+  const base = cylZ(9, 9, 10, M.steel); base.position.z = 5; g.add(base);
+  const rod = cylZ(3.5, 3.5, len, M.steel, 10); rod.position.z = 10 + len/2; g.add(rod);
+  const ball = shade(new THREE.Mesh(new THREE.SphereGeometry(10, 18, 12), knob)); ball.position.z = 10 + len; g.add(ball);
+  return g;
+}
+
+// ============================================================ MACCHINA FISSA
+const machine = new THREE.Group(); scene.add(machine);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ map:floorTex, roughness:0.9, metalness:0 }));
+floor.rotation.x = -Math.PI/2; floor.position.y = FLOOR_Y; floor.receiveShadow = true; scene.add(floor);
+
+bx(-430,-110, FLOOR_Y,-360, -175,175, M.paintD, machine, 'Basamento (vano motore e quadro elettrico)');
+bx(-400,-140, -840,-420, 175,178, M.paint, machine, 'Sportello vano motore');
+bx(1000,1220, FLOOR_Y,-360, -175,175, M.paintD, machine, 'Basamento lato contropunta');
+bx(-110,1000, TRAY_Y-20,TRAY_Y, -200,300, M.dark, machine, 'Vasca raccolta trucioli e refrigerante');
+bx(-110,1000, TRAY_Y,TRAY_Y+40, 296,300, M.dark, machine, 'Vasca raccolta trucioli e refrigerante');
+bx(-110,1000, TRAY_Y,-360, -200,-190, M.dark, machine, 'Vasca raccolta trucioli e refrigerante');
+bx(-430,1220, -360,BED_TOP, -140,140, M.paint, machine, 'Bancale (incastellatura in ghisa)');
+bx(-430,1220, BED_TOP,BED_TOP+12, 88,124, M.steel, machine, 'Guide prismatiche temprate e rettificate');
+bx(-430,1220, BED_TOP,BED_TOP+12, -124,-88, M.steel, machine, 'Guide prismatiche temprate e rettificate');
+bx(-80,1220, BED_TOP,BED_TOP+6, -40,40, M.steel, machine, 'Guida piana della contropunta');
+bx(-110,1220, -360,260, -196,-190, M.paintL, machine, 'Paraspruzzi posteriore');
+
+bx(-430,-80, BED_TOP,130, -170,160, M.paint, machine, 'Testa motrice (cambio velocità del mandrino)');
+bx(-420,-90, 130,142, -160,150, M.paintD, machine, 'Coperchio della testa motrice');
+{
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(220, 110), new THREE.MeshStandardMaterial({ map:labelTex, roughness:0.6 }));
+  p.position.set(-290, 50, 160.6); p.userData.part = 'Targa: tabella velocità'; machine.add(p);
+  [[-380,-70],[-320,-70],[-240,-70]].forEach(([x,y], i) => { const l = tag(makeLever(55 + i*8, i==1?M.red:M.black), 'Leve del cambio velocità'); l.position.set(x, y, 160); l.rotation.x = -0.35 + i*0.25; machine.add(l); });
+  const knob = tag(cylZ(16, 18, 14, M.black), 'Selettore senso di rotazione'); knob.position.set(-150, -40, 167); machine.add(knob);
+}
+const estopBase = cylZ(30, 30, 10, M.yellow); estopBase.position.set(-140, 70, 165); machine.add(estopBase);
+const estopBtn = cylZ(22, 24, 18, M.red); estopBtn.position.set(-140, 70, 179); machine.add(estopBtn);
+const estopCap = shade(new THREE.Mesh(new THREE.SphereGeometry(23, 24, 12, 0, Math.PI*2, 0, Math.PI/2), M.red));
+estopCap.rotation.x = Math.PI/2; estopCap.scale.set(1, 0.4, 1); estopCap.position.set(-140, 70, 188); machine.add(estopCap);
+[estopBase, estopBtn, estopCap].forEach(m => { m.userData.part = 'Pulsante di emergenza (clicca)'; });
+
+bx(-430,-120, -360,-215, 140,212, M.paint, machine, 'Scatola Norton (cambio avanzamenti e filettature)');
+[[-390,-290],[-320,-290],[-250,-290],[-180,-260]].forEach(([x,y],i)=>{ const l=tag(makeLever(35),'Leve della scatola Norton'); l.position.set(x,y,212); l.rotation.x=-0.3+0.2*i; machine.add(l); });
+const leadMat = new THREE.MeshStandardMaterial({ map:threadTex, roughness:0.35, metalness:0.85 });
+const leadScrew = cylX(13, 13, 1300, leadMat, 32); leadScrew.position.set(530, -252, 165); leadScrew.userData.part = 'Vite madre (filettatura)'; machine.add(leadScrew);
+const rodMat = new THREE.MeshStandardMaterial({ map:keyTex, roughness:0.3, metalness:0.9 });
+const feedRod = cylX(10, 10, 1300, rodMat, 32); feedRod.position.set(530, -300, 165); feedRod.userData.part = 'Barra (avanzamenti automatici)'; machine.add(feedRod);
+bx(1170,1210, -330,-225, 140,190, M.paint, machine, 'Supporto vite madre e barra');
+
+// ============================================================ MANDRINO
+const spindle = new THREE.Group(); scene.add(spindle);
+at(cylX(70, 70, 12, M.dark), -86, 0, 0, spindle);
+at(cylX(88, 88, 16, M.chuck), -68, 0, 0, spindle);
+at(cylX(100, 100, 54, M.chuck), -33, 0, 0, spindle);
+at(cylX(93, 100, 6, M.chuck), -3, 0, 0, spindle);
+for (let i = 0; i < 3; i++) {
+  const g = new THREE.Group(); g.rotation.x = i*2*Math.PI/3; spindle.add(g);
+  bx(-0.6, 0.3, 18, 98, -13, 13, M.black, g);
+  const g2 = new THREE.Group(); g2.rotation.x = i*2*Math.PI/3 + Math.PI/3; spindle.add(g2);
+  const hole = cylY(6, 6, 6, M.black, 12); hole.position.set(-30, 98, 0); g2.add(hole);
+}
+const jawsGroup = new THREE.Group(); spindle.add(jawsGroup);
+function buildJaws(){
+  jawsGroup.clear();
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group(); g.rotation.x = i*2*Math.PI/3; jawsGroup.add(g);
+    const R = S.Rg;
+    bx(0, 22, R, R+30, -10, 10, M.steel, g);
+    bx(0, 12, R+30, R+55, -11, 11, M.steel, g);
+    bx(-6, 0, R, Math.min(97, R+70), -9, 9, M.steel, g);
+  }
+  tag(jawsGroup, 'Griffe del mandrino');
+}
+tag(spindle, 'Mandrino autocentrante a 3 griffe');
+
+// ============================================================ PEZZO
+// Ogni segmento (0.5 mm) ha raggio esterno ro, raggio del foro ri, profondità di godronatura kn.
+const RADIAL = 64;
+const COS = [], SIN = [];
+for (let k = 0; k <= RADIAL; k++) { const a = k/RADIAL*Math.PI*2; COS.push(Math.cos(a)); SIN.push(Math.sin(a)); }
+function hash(a, b){ const h = Math.sin(a*127.1 + b*311.7)*43758.5453; return h - Math.floor(h); }
+const tri = t => 1 - Math.abs(2*t - 1);
+const fract = t => t - Math.floor(t);
+function isEmpty(i){ return S.ro[i] <= 0.3; }
+function setEmpty(i){ S.ro[i] = 0; S.ri[i] = 0; S.kn[i] = 0; }
+
+function profile(i0, i1, withChuck){
+  const P = [];
+  const push = (x, r, kn = 0) => { const p = P[P.length-1]; if (p && Math.abs(p.x-x) < 1e-6 && Math.abs(p.r-r) < 1e-6) { p.kn = kn; return; } P.push({ x, r, kn }); };
+  if (withChuck) { push(-10, 0); push(-10, S.R0); push(JAW_FACE, S.R0); }
+  else push(X(i0), S.ri[i0]);
+  let i = i0;
+  while (i < i1) {               // contorno esterno (verso +x)
+    const r = S.ro[i], k = S.kn[i]; let j = i + 1;
+    while (j < i1 && Math.abs(S.ro[j] - r) < 1e-4 && S.kn[j] === k) j++;
+    push(X(i), r, k); push(X(j), r, 0); i = j;
+  }
+  i = i1 - 1;
+  while (i >= i0) {              // contorno interno (verso -x)
+    const r = S.ri[i]; let j = i - 1;
+    while (j >= i0 && Math.abs(S.ri[j] - r) < 1e-4) j--;
+    push(X(i+1), r); push(X(j+1), r); i = j;
+  }
+  if (withChuck) { push(JAW_FACE, 0); push(-10, 0); }
+  return P;
+}
+
+function buildGeo(P){
+  const m = MATERIALS[S.mat];
+  const pos = [], nor = [], col = [], idx = [];
+  let base = 0;
+  for (let e = 0; e < P.length - 1; e++) {
+    const { x:xa, r:ra, kn } = P[e], { x:xb, r:rb } = P[e+1];
+    if (ra < 1e-6 && rb < 1e-6) continue;
+    const dx = xb - xa, dr = rb - ra, len = Math.hypot(dx, dr);
+    if (len < 1e-6) continue;
+    const horiz = Math.abs(dr) < 1e-6;
+    if (horiz && dx > 0 && kn > 0) { base = knurlBand(xa, xb, ra, kn, m, pos, nor, col, idx, base); continue; }
+    const nx = -dr/len, nr = dx/len;
+    const raw = horiz ? (dx > 0 && ra >= S.R0 - 1e-3) : ((S.rawRight !== null && Math.abs(xa - S.rawRight) < 1e-3) || (S.rawLeft && Math.abs(xa - S.xL) < 1e-3));
+    const sub = horiz ? Math.max(1, Math.ceil(Math.abs(dx)/4)) : 1;
+    const c = raw ? m.raw : m.cut;
+    for (let s = 0; s <= sub; s++) {
+      const t = s/sub, x = xa + dx*t, r = ra + dr*t;
+      for (let k = 0; k <= RADIAL; k++) {
+        pos.push(x, r*COS[k], r*SIN[k]);
+        nor.push(nx, nr*COS[k], nr*SIN[k]);
+        const kk = k % RADIAL;
+        const f = raw ? 0.7 + 0.6*hash(kk, Math.floor(x/3)) : (dx < 0 ? 0.8 : 0.95) + 0.05*hash(kk, 3);
+        col.push(c[0]*f, c[1]*f, c[2]*f);
+      }
+    }
+    for (let s = 0; s < sub; s++) for (let k = 0; k < RADIAL; k++) {
+      const a = base + s*(RADIAL+1) + k, b = a + 1, cc = a + RADIAL + 1, d = cc + 1;
+      idx.push(a, b, cc, b, d, cc);
+    }
+    base += (sub+1)*(RADIAL+1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+// fascia godronata: zigrinatura a diamante (passo 2 mm, eliche ±45°)
+const knurlCache = new Map();
+function knurlBand(xa, xb, r, kn, m, pos, nor, col, idx, base){
+  const key = `${xa.toFixed(2)}|${xb.toFixed(2)}|${r.toFixed(3)}|${kn}|${S.mat}`;
+  let kb = knurlCache.get(key);
+  if (!kb) { kb = knurlBandBuild(xa, xb, r, kn, m); if (knurlCache.size > 60) knurlCache.clear(); knurlCache.set(key, kb); }
+  for (let i = 0; i < kb.p.length; i++) { pos.push(kb.p[i]); nor.push(kb.n[i]); col.push(kb.c[i]); }
+  for (const v of kb.id) idx.push(v + base);
+  return base + kb.count;
+}
+function knurlBandBuild(xa, xb, r, kn, m){
+  const pitch = 2, n = Math.max(8, Math.round(2*Math.PI*r/pitch));
+  const RK = Math.min(720, n*4), steps = Math.max(2, Math.ceil((xb - xa)/(pitch/4)));
+  const p = [], c = [], id = [];
+  for (let s = 0; s <= steps; s++) {
+    const x = xa + (xb - xa)*s/steps;
+    const w = Math.min(1, (x - xa)/1.0, (xb - x)/1.0);
+    for (let k = 0; k <= RK; k++) {
+      const u = k/RK, a = u*Math.PI*2;
+      const h = Math.min(tri(fract(u*n + x/pitch)), tri(fract(u*n - x/pitch)));
+      const rr = r - kn*w*(1 - h);
+      p.push(x, rr*Math.cos(a), rr*Math.sin(a));
+      const f = 0.55 + 0.45*(w < 1 ? 1 : h);
+      c.push(m.cut[0]*f, m.cut[1]*f, m.cut[2]*f);
+    }
+  }
+  for (let s = 0; s < steps; s++) for (let k = 0; k < RK; k++) {
+    const a = s*(RK+1) + k, b = a + 1, cc = a + RK + 1, d = cc + 1;
+    id.push(a, b, cc, b, d, cc);
+  }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); tg.setIndex(id); tg.computeVertexNormals();
+  const nn = Array.from(tg.attributes.normal.array);
+  tg.dispose();
+  return { p, n:nn, c, id, count:(steps+1)*(RK+1) };
+}
+const stockMat = new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0.8, roughness:0.33 });
+const stockMesh = shade(new THREE.Mesh(new THREE.BufferGeometry(), stockMat));
+stockMesh.userData.part = 'Pezzo in lavorazione'; scene.add(stockMesh);
+
+function endIndex(){ for (let i = 0; i < S.nSeg; i++) if (isEmpty(i)) return i; return S.nSeg; }
+function endX(){ return X(endIndex()); }
+function maxStockR(fromX = JAW_FACE, toX = 1e9){ const e = endIndex(); let m = 0; for (let i = Math.max(0, Math.floor((fromX - S.xL)/SEG)); i < e && X(i) < toX; i++) m = Math.max(m, S.ro[i]); return m; }
+function stockRAt(x){ const i = Math.floor((x - S.xL)/SEG); if (i < 0 || i >= endIndex()) return 0; return S.ro[i]; }
+function segRange(x0, x1){ return [Math.max(0, Math.floor((x0 - S.xL)/SEG)), Math.min(S.nSeg-1, Math.floor((x1 - S.xL - 1e-6)/SEG))]; }
+let buildCost = 0;
+function rebuildStock(){
+  const t0 = performance.now();
+  const g = buildGeo(profile(0, endIndex(), false));
+  stockMesh.geometry.dispose(); stockMesh.geometry = g;
+  dirty = false; lastBuild = performance.now(); buildCost = buildCost*0.8 + (lastBuild - t0)*0.2;
+  if (S.measure) dimsDirty = true;
+}
+
+// ============================================================ MISURA: QUOTE SUL PEZZO
+const dimsG = new THREE.Group(); dimsG.visible = false; scene.add(dimsG);
+const dimMatO = new THREE.LineBasicMaterial({ color:0xffd24a, depthTest:false, transparent:true });
+const dimMatI = new THREE.LineBasicMaterial({ color:0x5fe0ff, depthTest:false, transparent:true });
+const dimMatT = new THREE.LineBasicMaterial({ color:0xffffff, depthTest:false, transparent:true, opacity:0.8 });
+let dimsDirty = false, lastDims = 0;
+function dimLabel(text, x, y, cls = ''){
+  const d = document.createElement('div'); d.className = 'dim ' + cls; d.textContent = text;
+  const o = new CSS2DObject(d); o.position.set(x, y, 0); dimsG.add(o);
+}
+function dimLines(mat, pts){
+  const g = new THREE.BufferGeometry().setFromPoints(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const l = new THREE.LineSegments(g, mat); l.renderOrder = 999; dimsG.add(l);
+}
+// quota orizzontale (lunghezza) all'altezza y, con linee di richiamo dalla superficie
+function hdim(x0, x1, y, from0, from1, mat, text, cls){
+  const t = 1.6, s = Math.sign(y) || 1;
+  dimLines(mat, [[x0, y], [x1, y], [x0, from0], [x0, y + 3*s], [x1, from1], [x1, y + 3*s],
+                 [x0 - t, y - t], [x0 + t, y + t], [x1 - t, y - t], [x1 + t, y + t]]);
+  dimLabel(text, (x0 + x1)/2, y + 3.5*s, cls);
+}
+// quota verticale (diametro) passante per l'asse
+function vdim(x, r, mat, text, ly, cls){
+  const t = 1.6;
+  dimLines(mat, [[x, -r], [x, r], [x - t, r - t], [x + t, r + t], [x - t, -r - t], [x + t, -r + t]]);
+  dimLabel(text, x, ly, cls);
+}
+function runsOf(arr, e, tol = 0.02){
+  const runs = []; let i = 0;
+  while (i < e) {
+    const v = arr[i]; let j = i + 1, kn = S.kn[i] > 0;
+    while (j < e && Math.abs(arr[j] - v) < tol && (arr !== S.ro || (S.kn[j] > 0) === kn)) j++;
+    runs.push({ x0:X(i), x1:X(j), v, kn }); i = j;
+  }
+  return runs;
+}
+function buildDims(){
+  dimsG.clear(); dimsDirty = false; lastDims = performance.now();
+  const e = endIndex(), list = $('measList');
+  if (!e) { list.innerHTML = '<div class="hint">Nessun materiale oltre le griffe.</div>'; return; }
+  const maxR = maxStockR(), ex = X(e), z0 = S.z0;
+  let outer = runsOf(S.ro, e).filter(r => r.x1 - r.x0 >= 1.4);
+  if (outer.length > 14) outer = outer.filter(r => r.x1 - r.x0 >= 4);
+  const yL = maxR + 14;
+  outer.forEach((r, k) => {
+    const xm = (r.x0 + r.x1)/2, w = r.x1 - r.x0;
+    vdim(xm, r.v, dimMatO, '⌀' + (2*r.v).toFixed(2) + (r.kn ? ' zigr.' : ''), r.v*0.45 + 3);
+    hdim(r.x0, r.x1, yL + (w < 12 ? (k % 2)*8 : 0), r.v + 1, r.v + 1, dimMatO, w.toFixed(1));
+  });
+  hdim(JAW_FACE, ex, maxR + 36, maxR + 1, S.ro[e-1] + 1, dimMatT, 'Sporgenza ' + (ex - JAW_FACE).toFixed(1), 'tot');
+  hdim(X(0), ex, maxR + 54, S.ro[0] + 1, S.ro[e-1] + 1, dimMatT, 'Lunghezza pezzo ' + (ex - X(0)).toFixed(1), 'tot');
+  let rows = outer.map(r => `<tr><td>Esterno${r.kn ? ' (zigr.)' : ''}</td><td>${(r.x0 - z0).toFixed(1)} → ${(r.x1 - z0).toFixed(1)}</td><td>⌀${(2*r.v).toFixed(2)}</td><td>${(r.x1 - r.x0).toFixed(1)}</td></tr>`);
+  let bs = e; while (bs > 0 && S.ri[bs-1] > 0.3) bs--;
+  if (bs < e) {
+    let inner = runsOf(S.ri, e).filter(r => r.v > 0.3 && r.x1 - r.x0 >= 1);
+    if (inner.length > 8) inner = inner.filter(r => r.x1 - r.x0 >= 4);
+    inner.forEach((r, k) => vdim((r.x0 + r.x1)/2 + 0.5, r.v, dimMatI, '⌀' + (2*r.v).toFixed(2), -r.v*0.3 - 4 - (k % 2)*6, 'in'));
+    const depth = ex - X(bs);
+    hdim(X(bs), ex, -(maxR + 14), -S.ri[bs] - 1, -(S.ro[e-1] + 1), dimMatI, 'Prof. foro ' + depth.toFixed(1), 'in');
+    rows = rows.concat(inner.map(r => `<tr class="in"><td>Foro</td><td>${(r.x0 - z0).toFixed(1)} → ${(r.x1 - z0).toFixed(1)}</td><td>⌀${(2*r.v).toFixed(2)}</td><td>${(r.x1 - r.x0).toFixed(1)}</td></tr>`));
+    rows.push(`<tr class="in"><td>Profondità foro</td><td></td><td></td><td>${depth.toFixed(1)}</td></tr>`);
+  }
+  list.innerHTML = `<table><tr><th>Tratto</th><th>Z da → a</th><th>⌀</th><th>L</th></tr>${rows.join('')}</table>
+    <div class="hint">Lunghezza pezzo ${(ex - X(0)).toFixed(1)} mm · sporgenza dalle griffe ${(ex - JAW_FACE).toFixed(1)} mm · Z riferito alla faccia azzerata (Z0). I tratti con Z oltre la sporgenza sono in presa nelle griffe.</div>`;
+}
+function setMeasure(on){
+  S.measure = on; dimsG.visible = on;
+  const b = $('btnMeasure');
+  b.classList.toggle('on', on);
+  b.textContent = on ? '📏 Nascondi quote (M)' : '📏 Mostra quote sul pezzo (M)';
+  if (on) {
+    buildDims();
+    const ex = endX(), xm = (JAW_FACE + ex)/2, span = ex - JAW_FACE + 80;
+    // allontana il carro per liberare la vista (come fa l'operatore prima di misurare)
+    if (!S.cycle && !S.turret.phase) {
+      const T = TOOLS[S.tool], mv = [];
+      if (T.kind === 'int' && S.tipX < ex + 3) mv.push({ x:ex + 6, rapid:true });
+      mv.push({ c:[null, CZ_MAX], rapid:true });
+      if (!S.ts.engaged) mv.push({ c:[Math.min(CX_MAX, ex + 150), CZ_MAX], rapid:true });
+      S.autoFeed = null; S.cycle = { name:'Allontanamento per misura', moves:mv, i:0 };
+    }
+    flyTo([xm, 40, Math.max(380, span*1.3)], [xm, 0, 0]);
+    if (S.running) toast('Consiglio: per misurare ferma il mandrino');
+  } else { dimsG.clear(); $('measList').innerHTML = ''; }
+}
+
+// ============================================================ CARRO, SLITTE, TORRETTA
+const saddle = new THREE.Group(); scene.add(saddle);
+bx(-110,110, BED_TOP,-165, -165,175, M.paint, saddle, 'Carro longitudinale (sella)');
+bx(-130,130, -400,-210, 150,200, M.paint, saddle, 'Grembiale del carro');
+bx(-25,25, -190,-165, 175,372, M.paint, saddle, 'Supporto vite slitta trasversale');
+const crossScrew = cylZ(6, 6, 200, M.steel, 12); crossScrew.position.set(0, -147, 272); crossScrew.userData.part = 'Vite della slitta trasversale'; saddle.add(crossScrew);
+const apronWheel = tag(makeHandwheel(58, 200, 20), 'Volantino del carro con tamburo graduato (1 div = 0,1 mm)'); apronWheel.position.set(-70, -300, 208); saddle.add(apronWheel);
+const crossWheel = tag(makeHandwheel(36, 100, 10), 'Volantino trasversale con tamburo graduato (1 div = 0,05 mm sul ⌀)'); crossWheel.position.set(0, -147, 382); saddle.add(crossWheel);
+bx(-72,-68, -300+58*0.42+1,-300+58*0.42+9, 191,203, M.red, saddle, 'Indice di lettura del tamburo graduato');
+bx(-2,2, -147+36*0.42+1,-147+36*0.42+7, 365,375, M.red, saddle, 'Indice di lettura del tamburo graduato');
+const feedLever = tag(makeLever(45, M.red), 'Leva innesto avanzamento automatico'); feedLever.position.set(60, -270, 200); saddle.add(feedLever);
+const nutLever = tag(makeLever(40), 'Leva chiocciola (vite madre)'); nutLever.position.set(95, -340, 200); saddle.add(nutLever);
+
+// slideG: origine = centro torretta all'altezza punte (y = 0)
+const slideG = new THREE.Group(); scene.add(slideG);
+bx(-75,75, -165,-130, -235,75, M.paint, slideG, 'Slitta trasversale');
+bx(-82,-75, -165,-150, -235,75, M.dark, slideG, 'Guide a coda di rondine');
+bx(75,82, -165,-150, -235,75, M.dark, slideG, 'Guide a coda di rondine');
+{ const sw = cylY(62, 62, 10, M.paintD, 48); sw.position.set(0, -125, 0); sw.userData.part = 'Base girevole graduata del carrellino'; slideG.add(sw); }
+bx(-58,58, -120,-96, -85,85, M.paint, slideG, 'Carrellino superiore (slitta orientabile)');
+{ const hw = tag(makeHandwheel(24), 'Volantino del carrellino superiore'); hw.position.set(0, -108, 112); slideG.add(hw);
+  const sc = cylZ(4, 4, 30, M.steel, 10); sc.position.set(0, -108, 96); slideG.add(sc); }
+{ const w = cylY(52, 52, 4, M.steel, 40); w.position.set(0, -94, 0); w.userData.part = 'Ralla di appoggio della torretta'; slideG.add(w); }
+
+const turret = new THREE.Group(); slideG.add(turret);
+{
+  const body = chamferBlock(90, 90, -92, -24, 7, M.post); turret.add(body);
+  const core = chamferBlock(44, 44, -24, -2, 3, M.post); turret.add(core);
+  const cap = chamferBlock(90, 90, -2, 14, 7, M.post); turret.add(cap);
+  // tacche di indexaggio sul fianco inferiore
+  for (let i = 0; i < 4; i++) { const g = new THREE.Group(); g.rotation.y = i*Math.PI/2; turret.add(g); bx(-46,-44, -70,-40, -3,3, M.black, g); }
+  tag(turret, 'Torretta portautensili quadra a 4 posizioni');
+}
+// le 4 stazioni: ogni utensile è serrato nella cava del lato -x della propria stazione
+const stations = [];
+function screw(g, x, z){
+  const rod = cylY(5, 5, 14, M.steel, 12); rod.position.set(x, 21, z); g.add(rod);
+  const head = bx(x-6.5, x+6.5, 26, 38, z-6.5, z+6.5, M.dark, g); head.userData.part = 'Vite di bloccaggio utensile (testa quadra)';
+  rod.userData.part = 'Vite di bloccaggio utensile (testa quadra)';
+}
+function buildT1(){
+  const g = new THREE.Group();
+  bx(0,20, -22,-4, 9,120, M.holder, g);
+  bx(1,17, -9,-4, 1,14, M.holder, g);
+  bx(1,17, -22,-9, 4,10, M.holder, g);
+  const sh = new THREE.Shape();
+  sh.moveTo(0,0); sh.lineTo(4.5,11); sh.lineTo(17,13.5); sh.lineTo(12.5,2.5); sh.closePath();
+  const ig = new THREE.ExtrudeGeometry(sh, { depth:4, bevelEnabled:false }); ig.rotateX(Math.PI/2);
+  g.add(shade(new THREE.Mesh(ig, M.carbide)));
+  const s = cylY(2.4, 2.4, 1.2, M.black, 10); s.position.set(8.5, 0.4, 7); g.add(s);
+  return tag(g, 'T1 · Sgrossatore esterno (inserto rombico 80°)');
+}
+function buildT2(){
+  const g = new THREE.Group();
+  bx(0,20, -22,-4, 30,120, M.holder, g);
+  bx(0,20, -24,-1, 22,36, M.holder, g);
+  const s = cylY(3, 3, 6, M.black, 10); s.position.set(10, 1, 29); g.add(s);
+  bx(0.3,2.7, -20,-1, 2,34, M.steel, g);
+  bx(0,3, -4.5,0, 0,5, M.carbideG, g);
+  return tag(g, 'T2 · Utensile per gole e troncatura (lama 3 mm)');
+}
+function buildT3(){
+  const g = new THREE.Group();
+  bx(110,130, -24,-2, -20,108, M.holder, g);
+  const bar = cylX(6, 6, 112, M.dark, 24); bar.position.set(57.5, -2, -7); g.add(bar);
+  bx(0,5, -3,0.5, -4.5,0, M.carbide, g);
+  bx(1,6, -6,0, -9,-3, M.dark, g);
+  return tag(g, 'T3 · Bareno per interni ⌀12 (con portabareno)');
+}
+function buildT4(){
+  const g = new THREE.Group();
+  bx(5,25, -22,-4, 30,120, M.holder, g);
+  bx(-7,25, -20,18, 16,34, M.holder, g);
+  bx(-7.5,-5.5, -19,17, 4,18, M.holder, g);
+  bx(5.5,7.5, -19,17, 4,18, M.holder, g);
+  const wm = new THREE.MeshStandardMaterial({ map:knurlTex, metalness:0.9, roughness:0.35 });
+  for (const y of [-8, 8]) {
+    const w = cylX(9, 9, 10, wm, 32); w.position.set(0, y, 9); g.add(w);
+    const ax = cylX(2.5, 2.5, 16, M.steel, 10); ax.position.set(0, y, 9); g.add(ax);
+  }
+  const pin = cylX(4, 4, 34, M.steel, 12); pin.position.set(9, 0, 24); g.add(pin);
+  return tag(g, 'T4 · Godronatore a due rulli (zigrinatura a diamante)');
+}
+[buildT1, buildT2, buildT3, buildT4].forEach((fn, i) => {
+  const st = new THREE.Group(); st.rotation.y = i*Math.PI/2; turret.add(st);
+  const t = fn(); t.position.set(TOOLS[i].tip[0], 0, TOOLS[i].tip[1]); st.add(t);
+  screw(st, -33, -22); screw(st, -33, 22);
+  stations.push(st);
+});
+// leva centrale di bloccaggio (non ruota con la torretta)
+const clampLever = new THREE.Group(); slideG.add(clampLever);
+{
+  const hub = cylY(18, 20, 16, M.steel, 32); hub.position.y = 22; clampLever.add(hub);
+  const nut = cylY(12, 12, 10, M.steel, 6); nut.position.y = 35; clampLever.add(nut);
+  const arm = new THREE.Group(); arm.position.y = 26; arm.rotation.z = 0.18; clampLever.add(arm);
+  const rod = cylX(3.5, 5, 62, M.steel, 14); rod.position.x = 40; arm.add(rod);
+  const ball = shade(new THREE.Mesh(new THREE.SphereGeometry(12, 20, 14), M.black)); ball.position.x = 76; ball.scale.setScalar(0.85); arm.add(ball);
+  clampLever.rotation.y = 2.3;
+  tag(clampLever, 'Leva di bloccaggio della torretta');
+}
+const NOZZLE = new THREE.Vector3(-44, 22, -70);
+const hoseG = new THREE.Group(); slideG.add(hoseG);
+const brass = new THREE.MeshStandardMaterial({ color:0xc9a227, metalness:0.9, roughness:0.3 });
+function buildHose(){
+  hoseG.children.forEach(o => o.geometry && o.geometry.dispose());
+  hoseG.clear();
+  const T = TOOLS[S.tool], tp = new THREE.Vector3(T.tip[0], 0, T.tip[1]);
+  const off = { sopra:[-4, 30, 6], fronte:[2, 12, 34], lato:[34, 14, 4], ritirato:null }[S.hosePos];
+  const B = new THREE.Vector3(44, -50, -38);
+  let N, d;
+  if (off) { N = tp.clone().add(new THREE.Vector3(...off)); d = tp.clone().sub(N).normalize(); }
+  else { N = new THREE.Vector3(58, 75, 10); d = new THREE.Vector3(0.2, 1, 0.3).normalize(); }
+  NOZZLE.copy(N);
+  const P1 = B.clone().add(new THREE.Vector3(6, 55, -6));
+  const P3 = N.clone().addScaledVector(d, -18);
+  const P2 = P1.clone().lerp(P3, 0.5).add(new THREE.Vector3(0, 28, 0));
+  const curve = new THREE.CatmullRomCurve3([B, P1, P2, P3, N.clone().addScaledVector(d, -6)]);
+  const hose = shade(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 4.5, 10), M.hose));
+  hose.userData.part = 'Tubo snodato del refrigerante (orientabile dal pannello)'; hoseG.add(hose);
+  const tipG = new THREE.CylinderGeometry(1.8, 4.5, 12, 14); tipG.rotateX(Math.PI/2); tipG.translate(0, 0, 6);
+  const noz = shade(new THREE.Mesh(tipG, brass)); noz.position.copy(N).addScaledVector(d, -6);
+  noz.lookAt(noz.position.clone().add(d)); noz.userData.part = 'Ugello del refrigerante'; hoseG.add(noz);
+  if (typeof refreshPick === 'function') refreshPick();
+}
+
+// ============================================================ CONTROPUNTA
+const tail = new THREE.Group(); scene.add(tail);
+at(cylX(48, 48, 210, M.paint), 235, 0, 0, tail).userData.part = 'Corpo della contropunta';
+bx(130,340, -160,-20, -55,55, M.paint, tail, 'Corpo della contropunta');
+bx(100,360, BED_TOP,-160, -130,130, M.paint, tail, 'Basamento della contropunta');
+const tailWheel = tag(makeHandwheel(45), 'Volantino del cannotto'); tailWheel.rotation.y = Math.PI/2; tailWheel.position.set(362, 0, 0); tail.add(tailWheel);
+{ const l = tag(makeLever(40), 'Leva bloccaggio cannotto'); l.rotation.x = -Math.PI/2; l.position.set(170, 46, 0); tail.add(l);
+  const l2 = tag(makeLever(55), 'Leva bloccaggio contropunta al bancale'); l2.position.set(320, -180, 130); tail.add(l2); }
+const quillG = new THREE.Group(); tail.add(quillG);
+let liveCenter = null;
+function buildQuill(){
+  quillG.clear(); liveCenter = null;
+  const t = S.ts;
+  if (t.mode === 'center') {
+    t.qFront = 75;
+    liveCenter = new THREE.Group(); quillG.add(liveCenter);
+    at(cylX(18, 0.5, 45, M.steel), 22.5, 0, 0, liveCenter);
+    at(cylX(24, 24, 30, M.chuck), 60, 0, 0, liveCenter);
+    tag(liveCenter, 'Contropunta rotante');
+  } else {
+    const L = t.dLen; t.qFront = L + 80;
+    const d = t.dR;
+    if (t.cd) {
+      // punta da centri A3,15: pilota ⌀3,15, svasatura 60°, corpo ⌀8 (a doppia estremità)
+      const pm = new THREE.MeshStandardMaterial({ color:0xb9bec6, metalness:0.9, roughness:0.25 });
+      const rp = CD.rp, pl = CD.pl, sl = (CD.R - rp)/CD.tan;
+      at(cylX(rp, 0.2, 0.6*rp, pm, 24), 0.3*rp, 0, 0, quillG);
+      at(cylX(rp, rp, pl - 0.6*rp, pm, 24), 0.6*rp + (pl - 0.6*rp)/2, 0, 0, quillG);
+      at(cylX(CD.R, rp, sl, pm, 32), pl + sl/2, 0, 0, quillG);
+      at(cylX(CD.R, CD.R, L - 2*(pl + sl), pm, 32), L/2, 0, 0, quillG);
+      at(cylX(rp, CD.R, sl, pm, 32), L - pl - sl/2, 0, 0, quillG);
+      at(cylX(0.2, rp, pl, pm, 24), L - pl/2, 0, 0, quillG);
+    } else {
+      const cone = 0.6*d;
+      const tex = drillTex.clone(); tex.needsUpdate = true; tex.repeat.set(1, L/(4*d));
+      const dm = new THREE.MeshStandardMaterial({ map:tex, metalness:0.85, roughness:0.35 });
+      at(cylX(d, 0.3, cone, dm, 32), cone/2, 0, 0, quillG);
+      at(cylX(d, d, L - cone, dm, 32), cone + (L - cone)/2, 0, 0, quillG);
+    }
+    at(cylX(26, 22, 55, M.chuck, 40), L + 27.5, 0, 0, quillG);
+    for (let i = 0; i < 3; i++) { const k = cylY(4, 4, 8, M.dark, 8); const a = i*2.1; k.position.set(L + 30, Math.cos(a)*25, Math.sin(a)*25); k.lookAt(L + 30, 0, 0); k.rotateX(Math.PI/2); quillG.add(k); }
+    at(cylX(14, 14, 25, M.steel), L + 67.5, 0, 0, quillG);
+    tag(quillG, t.cd ? 'Punta da centri A3,15 (60°) nel mandrino portapunta' : `Punta elicoidale ⌀${2*d} nel mandrino portapunta`);
+  }
+  at(cylX(28, 28, 200, M.steel), t.qFront + 100, 0, 0, quillG).userData.part = 'Cannotto della contropunta';
+}
+const CD = { rp:1.575, pl:3.5, R:4, tan:Math.tan(Math.PI/6) };
+// raggio del foro lasciato dalla punta a distanza s dalla sua estremità
+function drillRadius(s){
+  const t = S.ts;
+  if (t.cd) { if (s < 0.6*CD.rp) return CD.rp*s/(0.6*CD.rp); if (s < CD.pl) return CD.rp; return Math.min(CD.R, CD.rp + (s - CD.pl)*CD.tan); }
+  return t.dR*Math.min(1, s/(0.6*t.dR));
+}
+// posizione in cui la punta rotante (60°) appoggia: dentro l'eventuale svasatura del foro da centro
+function centerSeat(){ const e = endIndex(); if (!e) return endX(); return endX() - Math.min(S.ri[e-1], 6)/CD.tan; }
+function tsTip(){ return S.ts.base + 130 - S.ts.qFront - S.ts.ext; }
+
+// ============================================================ TRUCIOLI
+const CHIP_MAX = 1500;
+const chipGeo = new THREE.TorusGeometry(4.5, 0.8, 4, 12, Math.PI*1.6);
+const chipMat = new THREE.MeshStandardMaterial({ metalness:0.9, roughness:0.35 });
+const chips = new THREE.InstancedMesh(chipGeo, chipMat, CHIP_MAX);
+chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chips.castShadow = true; chips.frustumCulled = false;
+scene.add(chips);
+const chipData = [];
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+for (let i = 0; i < CHIP_MAX; i++) {
+  chipData.push({ p:new THREE.Vector3(), v:new THREE.Vector3(), q:new THREE.Quaternion(), ax:new THREE.Vector3(1,0,0), w:0, s:1 });
+  chips.setMatrixAt(i, ZERO); chips.setColorAt(i, _c.set(0xffffff));
+}
+let chipNext = 0, chipAcc = 0; const flying = new Set();
+function floorAt(x, z){
+  if (Math.abs(z) < 140 && x > -430 && x < 1220) return BED_TOP;
+  if (z > -200 && z < 300 && x > -110 && x < 1000) return TRAY_Y;
+  return FLOOR_Y;
+}
+function spawnChip(sp){
+  const i = chipNext; chipNext = (chipNext + 1) % CHIP_MAX;
+  const d = chipData[i], m = MATERIALS[S.mat];
+  d.p.set(sp.x + (Math.random()-0.5)*2, sp.y + Math.random()*3, sp.z);
+  const dir = S.reverse ? -1 : 1;
+  d.v.set((Math.random()-0.5)*400 + sp.vx, (250 + Math.random()*700)*dir, 250 + Math.random()*800);
+  d.q.setFromEuler(_e.set(Math.random()*6, Math.random()*6, Math.random()*6));
+  d.ax.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize();
+  d.w = 10 + Math.random()*30;
+  d.s = m.chipScale*(0.6 + Math.random()*0.8);
+  chips.setColorAt(i, _c.set(m.chip[Math.random()*m.chip.length|0]));
+  chips.instanceColor.needsUpdate = true;
+  flying.add(i);
+}
+function updateChips(dt){
+  if (!flying.size) return;
+  for (const i of flying) {
+    const d = chipData[i];
+    d.v.y -= 9810*dt; d.v.multiplyScalar(0.985);
+    d.p.addScaledVector(d.v, dt);
+    _q.setFromAxisAngle(d.ax, d.w*dt); d.q.multiply(_q);
+    const fy = floorAt(d.p.x, d.p.z);
+    if (d.p.y <= fy + 0.8) { d.p.y = fy + 0.8; flying.delete(i); }
+    _s.setScalar(d.s); _m.compose(d.p, d.q, _s); chips.setMatrixAt(i, _m);
+  }
+  chips.instanceMatrix.needsUpdate = true;
+}
+function clearChips(){ for (let i = 0; i < CHIP_MAX; i++) chips.setMatrixAt(i, ZERO); flying.clear(); chips.instanceMatrix.needsUpdate = true; }
+
+// ============================================================ REFRIGERANTE
+const COOL_N = 400;
+const coolPos = new Float32Array(COOL_N*3).fill(-99999);
+const coolVel = new Float32Array(COOL_N*3), coolLife = new Float32Array(COOL_N);
+const coolGeo = new THREE.BufferGeometry(); coolGeo.setAttribute('position', new THREE.BufferAttribute(coolPos, 3));
+const coolPts = new THREE.Points(coolGeo, new THREE.PointsMaterial({ color:0x9fd4ff, size:2.6, transparent:true, opacity:0.75, depthWrite:false }));
+coolPts.frustumCulled = false; scene.add(coolPts);
+let coolNext = 0;
+const _noz = new THREE.Vector3(), _tgt = new THREE.Vector3(), _dir = new THREE.Vector3();
+function updateCoolant(dt){
+  if (S.coolant && S.hosePos !== 'ritirato') {
+    _noz.copy(NOZZLE).add(slideG.position);
+    if (TOOLS[S.tool].kind === 'int') _tgt.set(endX(), 0, S.rad*0.6); else _tgt.set(S.tipX, 0, S.rad);
+    _dir.copy(_tgt).sub(_noz).normalize();
+    for (let n = 0; n < 12; n++) {
+      const i = coolNext; coolNext = (coolNext + 1) % COOL_N;
+      coolPos[i*3] = _noz.x; coolPos[i*3+1] = _noz.y; coolPos[i*3+2] = _noz.z;
+      coolVel[i*3]   = _dir.x*900 + (Math.random()-0.5)*80;
+      coolVel[i*3+1] = _dir.y*900 + (Math.random()-0.5)*80;
+      coolVel[i*3+2] = _dir.z*900 + (Math.random()-0.5)*80;
+      coolLife[i] = 0;
+    }
+  }
+  for (let i = 0; i < COOL_N; i++) {
+    if (coolPos[i*3+1] < -9999) continue;
+    coolLife[i] += dt;
+    coolVel[i*3+1] -= 9810*dt;
+    coolPos[i*3] += coolVel[i*3]*dt; coolPos[i*3+1] += coolVel[i*3+1]*dt; coolPos[i*3+2] += coolVel[i*3+2]*dt;
+    const y = coolPos[i*3+1], z = coolPos[i*3+2];
+    if (coolLife[i] > 0.02 && y*y + z*z < 40*40 && coolVel[i*3+1] < 0 && Math.random() < 0.3) { coolVel[i*3+2] = 100 + Math.random()*300; coolVel[i*3] += (Math.random()-0.5)*400; }
+    if (y < BED_TOP || coolLife[i] > 1.2) coolPos[i*3+1] = -99999;
+  }
+  coolGeo.attributes.position.needsUpdate = true;
+}
+
+// ============================================================ PEZZI TRONCATI
+const falling = [];
+function spawnFalling(e){
+  let last = e;
+  for (let i = S.nSeg-1; i >= e; i--) if (!isEmpty(i)) { last = i + 1; break; }
+  let first = e; while (first < last && isEmpty(first)) first++;
+  if (last <= first) return;
+  let maxR = 0; for (let i = first; i < last; i++) maxR = Math.max(maxR, S.ro[i]);
+  const mat = stockMat.clone(); mat.transparent = true;
+  const m = shade(new THREE.Mesh(buildGeo(profile(first, last, false)), mat));
+  m.rotation.x = S.spin; m.userData.part = 'Pezzo troncato'; scene.add(m);
+  falling.push({ m, vy:0, vz:0, w:S.rpm/60*2*Math.PI, maxR, t:0, landed:false });
+  pieces++; toast(`Pezzo staccato! (${((last-first)*SEG).toFixed(1)} mm) — totale ${pieces}`, 'ok');
+}
+function updateFalling(dt){
+  for (let k = falling.length-1; k >= 0; k--) {
+    const f = falling[k]; f.t += dt;
+    const fy = floorAt(f.m.position.x + 100, f.m.position.z);
+    if (!f.landed) {
+      f.vy -= 9810*dt; f.m.position.y += f.vy*dt;
+      if (f.m.position.y - f.maxR <= fy) {
+        f.m.position.y = fy + f.maxR;
+        f.vy = -f.vy*0.3; if (Math.abs(f.vy) < 250) { f.landed = true; f.vy = 0; f.vz = fy === BED_TOP ? 220 : 60; }
+      }
+    } else {
+      f.m.position.z += f.vz*dt; f.m.rotation.x += f.vz/f.maxR*dt; f.vz *= Math.pow(0.4, dt);
+      if (f.m.position.y - f.maxR > floorAt(f.m.position.x + 100, f.m.position.z) + 1) f.landed = false;
+    }
+    f.w *= Math.pow(0.2, dt); f.m.rotation.x += f.w*dt;
+    if (f.t > 6) f.m.material.opacity = Math.max(0, 1 - (f.t-6)/1.5);
+    if (f.t > 7.5) { scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); falling.splice(k, 1); }
+  }
+}
+
+// ============================================================ MESSAGGI
+let lastToast = { msg:'', t:0 };
+const toastEl = document.getElementById('toast'); let toastTimer = 0;
+function toast(msg, kind = ''){
+  const now = performance.now();
+  if (msg === lastToast.msg && now - lastToast.t < 1500) return;
+  lastToast = { msg, t:now };
+  toastEl.textContent = msg; toastEl.className = 'show ' + kind;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.className = '', 3200);
+}
+function halt(msg){ S.autoFeed = null; S.ts.auto = null; if (S.cycle) { S.cycle = null; msg += ' — ciclo interrotto'; } toast('⚠ ' + msg, 'bad'); }
+
+// ============================================================ COLLISIONI
+function radBand(lo, hi){ if (lo >= 0) return [lo, hi]; if (hi <= 0) return [-hi, -lo]; return [0, Math.max(-lo, hi)]; }
+function obstacles(){
+  const R0 = S.R0, t = tsTip(), B = S.ts.base, q = S.ts.qFront;
+  const o = [
+    { x0:-95, x1:0, r0:0, r1:101, msg:'Collisione con il corpo del mandrino!' },
+    { x0:0, x1:22, r0:S.Rg, r1:S.Rg+57, msg:'Collisione con le griffe!' },
+  ];
+  if (S.ts.mode === 'drill') o.push({ x0:t, x1:t+S.ts.dLen, r0:0, r1:S.ts.cd ? CD.R : S.ts.dR, msg:'Collisione con la punta!' }, { x0:t+S.ts.dLen, x1:t+q, r0:0, r1:26, msg:'Collisione con il mandrino portapunta!' });
+  else {
+    const msg = "L'utensile urta la punta della contropunta!";
+    for (let k = 0; k < 9; k++) o.push({ x0:t + 5*k, x1:t + 5*(k+1), r0:0, r1:18*(k+1)/9, msg });
+    o.push({ x0:t+45, x1:t+q, r0:0, r1:24, msg:"L'utensile urta il corpo della punta rotante!" });
+  }
+  o.push({ x0:t+q, x1:B+130, r0:0, r1:28, msg:'Collisione con il cannotto della contropunta!' }, { x0:B+130, x1:B+340, r0:0, r1:50, msg:'Collisione con il corpo della contropunta!' });
+  return o;
+}
+function checkPose(T, x, r){
+  const obs = obstacles();
+  for (const b of T.boxes) {
+    const x0 = x + b.x[0], x1 = x + b.x[1];
+    const [lo, hi] = radBand(r + b.r[0], r + b.r[1]);
+    for (const o of obs) if (x0 < o.x1 - 0.01 && x1 > o.x0 + 0.01 && lo < o.r1 - 0.01 && hi > o.r0 + 0.01) return o.msg;
+    if (b.mat) {
+      const [a, c] = segRange(x0, x1);
+      for (let i = a; i <= c; i++) if (!isEmpty(i) && S.ri[i] < hi - 0.02 && S.ro[i] > lo + 0.02) return b.msg;
+    }
+  }
+  return null;
+}
+function clampTip(T, x, r){
+  return [Math.min(CX_MAX + T.tip[0], Math.max(CX_MIN + T.tip[0], x)),
+          Math.min(CZ_MAX + T.tip[1], Math.max(Math.max(T.rMin, CZ_MIN + T.tip[1]), r))];
+}
+
+// ============================================================ TAGLIO
+function needRpm(){ if (Math.abs(S.rpm) < 20) { halt('Utensile contro il pezzo fermo: avvia il mandrino!'); return false; } return true; }
+function applyTool(T, x, r){
+  const [a, b] = segRange(x + T.zone[0], x + T.zone[1]);
+  const m = MATERIALS[S.mat];
+  let partOff = false;
+  if (T.kind === 'ext') {
+    let ap = 0;
+    for (let i = a; i <= b; i++) if (!isEmpty(i)) ap = Math.max(ap, S.ro[i] - Math.max(r, S.ri[i]));
+    if (ap <= 0.001) return true;
+    if (!needRpm()) return false;
+    const lim = Math.min(m.maxAp, T.maxAp);
+    if (ap > lim) { halt(`Passata troppo profonda (${ap.toFixed(1)} mm): max ${lim} mm` + (T.id === 'T2' ? ' di lato con la lama da gole' : ` per ${m.name}`)); return false; }
+    for (let i = a; i <= b; i++) if (!isEmpty(i) && S.ro[i] > r) {
+      const rr = Math.max(r, S.ri[i]);
+      frameVol += Math.PI*(S.ro[i]**2 - rr*rr)*SEG;
+      S.ro[i] = r; S.kn[i] = 0;
+      if (r <= 0.3 || S.ro[i] <= S.ri[i] + 0.3) { setEmpty(i); partOff = true; }
+    }
+    chipSpot = { x, y:2, z:r + 2, vx:0 };
+  } else if (T.kind === 'int') {
+    let ap = 0, solid = false;
+    for (let i = a; i <= b; i++) if (!isEmpty(i) && S.ri[i] < r && r <= S.ro[i]) { ap = Math.max(ap, Math.min(r, S.ro[i]) - S.ri[i]); if (S.ri[i] < 0.5) solid = true; }
+    if (ap <= 0.001) return true;
+    if (!needRpm()) return false;
+    const lim = Math.min(m.maxAp, T.maxAp);
+    if (ap > lim) { halt(solid ? 'Il bareno non può forare il pieno: prima fora con la punta sulla contropunta' : `Passata interna troppo profonda (${ap.toFixed(1)} mm): max ${lim} mm`); return false; }
+    for (let i = a; i <= b; i++) if (!isEmpty(i) && S.ri[i] < r && r <= S.ro[i]) {
+      const rr = Math.min(r, S.ro[i]);
+      frameVol += Math.PI*(rr*rr - S.ri[i]**2)*SEG;
+      S.ri[i] = r;
+      if (S.ri[i] >= S.ro[i] - 0.3) { setEmpty(i); partOff = true; }
+    }
+    chipSpot = { x:endX() + 3, y:0, z:r*0.7, vx:300 };
+  } else if (T.kind === 'knurl') {
+    let pen = 0;
+    for (let i = a; i <= b; i++) if (!isEmpty(i)) pen = Math.max(pen, S.ro[i] - r);
+    if (pen <= 0.001) return true;
+    if (!needRpm()) return false;
+    if (pen > 1.2) { halt('Pressione eccessiva sul godronatore: affonda al massimo 0.5–0.8 mm'); return false; }
+    if (Math.abs(S.rpm) > 450) toast('Velocità alta per godronare: consigliati 100–300 giri/min');
+    S.knPen = Math.max(S.knPen, pen);
+    for (let i = a; i <= b; i++) if (!isEmpty(i)) {
+      const q = Math.round(Math.min(0.8, S.ro[i] - r)*10)/10;
+      if (q > S.kn[i]) { S.kn[i] = q; }
+    }
+  }
+  dirty = true;
+  if (partOff) checkPartOff();
+  return true;
+}
+function tryMove(nx, nr){
+  if (S.turret.phase) return false;
+  const T = TOOLS[S.tool];
+  [nx, nr] = clampTip(T, nx, nr);
+  const x0 = S.tipX, r0 = S.rad, dist = Math.hypot(nx - x0, nr - r0);
+  if (dist < 1e-9) return true;
+  const steps = Math.max(1, Math.ceil(dist/0.4));
+  for (let s = 1; s <= steps; s++) {
+    const x = x0 + (nx - x0)*s/steps, r = r0 + (nr - r0)*s/steps;
+    const col = checkPose(T, x, r);
+    if (col) { halt(col); return false; }
+    if (!applyTool(T, x, r)) return false;
+    S.tipX = x; S.rad = r;
+  }
+  return true;
+}
+function checkPartOff(){
+  const e = endIndex();
+  for (let i = e; i < S.nSeg; i++) if (!isEmpty(i)) { spawnFalling(e); break; }
+  for (let i = e; i < S.nSeg; i++) setEmpty(i);
+  dirty = true;
+}
+
+// ============================================================ TORRETTA: CAMBIO UTENSILE
+function sweepClear(){
+  const T = TOOLS[S.tool], cx = S.tipX - T.tip[0], cz = S.rad - T.tip[1], R2 = REACH*REACH;
+  const hit = (x0, x1, z0, z1) => { const dx = Math.max(x0 - cx, 0, cx - x1), dz = Math.max(z0 - cz, 0, cz - z1); return dx*dx + dz*dz < R2; };
+  if (hit(-95, 22, -101, 101)) return 'il mandrino';
+  const e = endIndex();
+  for (let i = 0; i < e; i++) if (!isEmpty(i) && hit(X(i), X(i+1), -S.ro[i], S.ro[i])) return 'il pezzo';
+  if (hit(tsTip(), S.ts.base + 340, -50, 50)) return 'la contropunta';
+  return null;
+}
+function selectTool(k){
+  if (k === S.tool) return true;
+  if (S.turret.phase) return false;
+  const what = sweepClear();
+  if (what) { toast(`⚠ Spazio insufficiente per ruotare la torretta: urterebbe ${what}. Allontana il carro (X+ o Z+)`, 'bad'); return false; }
+  const Tc = TOOLS[S.tool], Tn = TOOLS[k];
+  const cx = S.tipX - Tc.tip[0], cz = S.rad - Tc.tip[1];
+  if (cz + Tn.tip[1] < Tn.rMin) { toast('⚠ Slitta troppo vicina all\'asse per questo utensile', 'bad'); return false; }
+  S.autoFeed = null;
+  S.tool = k; S.tipX = cx + Tn.tip[0]; S.rad = cz + Tn.tip[1];
+  let to = -k*Math.PI/2, from = S.turret.angle;
+  while (to - from > Math.PI) to -= 2*Math.PI;
+  while (to - from < -Math.PI) to += 2*Math.PI;
+  Object.assign(S.turret, { from, to, phase:'unclamp', t:0 });
+  updateToolButtons(); buildHose();
+  toast(`Cambio utensile → ${Tn.id} ${Tn.name}`);
+  return true;
+}
+function updateTurret(dt){
+  const t = S.turret;
+  if (!t.phase) return;
+  t.t += dt;
+  if (t.phase === 'unclamp') { clampLever.rotation.y = 2.3 + 1.1*Math.min(1, t.t/0.25); if (t.t >= 0.25) { t.phase = 'rotate'; t.t = 0; } }
+  else if (t.phase === 'rotate') {
+    const k = Math.min(1, t.t/0.7), e = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+    t.angle = t.from + (t.to - t.from)*e;
+    if (k >= 1) { t.angle = t.to; t.phase = 'clamp'; t.t = 0; }
+  } else if (t.phase === 'clamp') { clampLever.rotation.y = 3.4 - 1.1*Math.min(1, t.t/0.25); if (t.t >= 0.25) { t.phase = null; clampLever.rotation.y = 2.3; } }
+  turret.rotation.y = t.angle;
+}
+
+// ============================================================ CONTROPUNTA: MOVIMENTI E FORATURA
+function moveQuill(newExt){
+  const t = S.ts, maxExt = QUILL_TRAVEL;  // corsa cannotto
+  newExt = Math.min(maxExt, Math.max(0, newExt));
+  const e0 = t.ext, d = newExt - e0;
+  if (Math.abs(d) < 1e-9) return true;
+  const steps = Math.max(1, Math.ceil(Math.abs(d)/0.4));
+  for (let s = 1; s <= steps; s++) {
+    const e = e0 + d*s/steps, prev = t.ext;
+    t.ext = e;
+    const tip = tsTip();
+    if (tip < JAW_FACE + 2) { t.ext = prev; halt('Fine corsa: la punta arriverebbe alle griffe'); return false; }
+    const col = checkPose(TOOLS[S.tool], S.tipX, S.rad);
+    if (col) { t.ext = prev; halt(col); return false; }
+    if (t.mode === 'center') {
+      if (d > 0 && tip < centerSeat() - 0.01) { t.ext = prev; return false; }
+    } else if (d > 0) {
+      const dR = t.cd ? CD.R : t.dR;
+      { const [ca, cb] = segRange(tip + t.dLen, tip + t.dLen + 55);
+        for (let i = ca; i <= cb; i++) if (!isEmpty(i)) { t.ext = prev; halt('Il mandrino portapunta urta il pezzo: punta troppo corta per questa profondità'); return false; } }
+      const [a, b] = segRange(tip, tip + t.dLen);
+      let vol = 0, part = false;
+      for (let i = a; i <= b; i++) {
+        if (isEmpty(i)) continue;
+        const xc = X(i) + SEG/2; if (xc < tip) continue;
+        const rr = drillRadius(xc - tip);
+        if (S.ri[i] < rr) {
+          if (Math.abs(S.rpm) < 20) { t.ext = prev; halt('La punta tocca il pezzo fermo: avvia il mandrino!'); return false; }
+          if (rr >= S.ro[i] - 1) { t.ext = prev; halt('Punta troppo grande per questo diametro'); return false; }
+          vol += Math.PI*(rr*rr - S.ri[i]**2)*SEG; S.ri[i] = rr;
+          if (S.ri[i] >= S.ro[i] - 0.3) { setEmpty(i); part = true; }
+        }
+      }
+      if (vol > 0) { frameVol += vol; dirty = true; chipSpot = { x:endX() + 2, y:0, z:Math.max(2, dR), vx:350 }; }
+      if (part) checkPartOff();
+    }
+  }
+  return true;
+}
+function setTsMode(v){
+  if (S.ts.engaged || S.ts.leaving || Math.abs(S.ts.base - TS_PARK) > 1) { toast('Allontana prima la contropunta per cambiare attrezzo', 'bad'); tsToolSel.value = S.ts.mode === 'center' ? 'center' : S.ts.cd ? 'cd' : String(2*S.ts.dR); return; }
+  if (v === 'center') S.ts.mode = 'center'; else if (v === 'cd') { S.ts.mode = 'drill'; S.ts.cd = true; S.ts.dLen = 45; } else { S.ts.mode = 'drill'; S.ts.cd = false; S.ts.dR = (+v)/2; S.ts.dLen = 160; }
+  S.ts.ext = 0; buildQuill();
+}
+function toggleTail(){
+  const t = S.ts;
+  if (!t.engaged) {
+    const ex = endX();
+    const tipT = t.mode === 'center' ? centerSeat() : ex + 5, ext = t.mode === 'center' ? QUILL_TRAVEL : 0;  // punta rotante: cannotto tutto fuori, controtesta lontana
+    const baseT = tipT - (130 - t.qFront - ext);
+    const save = [t.base, t.ext]; t.base = baseT; t.ext = ext;
+    const col = checkPose(TOOLS[S.tool], S.tipX, S.rad);
+    t.base = save[0]; t.ext = save[1];
+    if (col) return toast('⚠ Sposta prima l\'utensile: la contropunta lo urterebbe', 'bad');
+    t.engaged = true; t.leaving = false; t.baseTarget = baseT; t.extGoal = ext;
+    btnTail.textContent = 'Allontana contropunta'; btnTail.classList.add('on');
+  } else {
+    t.engaged = false; t.leaving = true; t.auto = null;
+    btnTail.textContent = 'Avvicina contropunta'; btnTail.classList.remove('on');
+  }
+}
+function updateTail(dt){
+  const t = S.ts;
+  if (t.leaving) {
+    if (t.ext > 0) moveQuill(t.ext - 80*dt);
+    else { t.baseTarget = TS_PARK; t.leaving = false; }
+  }
+  const d = t.baseTarget - t.base;
+  if (Math.abs(d) > 0.01) {
+    const prev = t.base;
+    t.base += Math.sign(d)*Math.min(Math.abs(d), 400*dt);
+    if (checkPose(TOOLS[S.tool], S.tipX, S.rad)) { t.base = prev; t.baseTarget = prev; toast('⚠ La contropunta si è fermata: urterebbe l\'utensile', 'bad'); }
+  } else if (t.extGoal !== undefined) { if (Math.abs(t.ext - t.extGoal) > 0.01) moveQuill(t.ext + Math.sign(t.extGoal - t.ext)*Math.min(Math.abs(t.extGoal - t.ext), 80*dt)); else t.extGoal = undefined; }
+  if (t.auto && !S.estop) {
+    if (t.auto.phase === 'in') {
+      if (Math.abs(S.rpm) < 20) return;
+      const v = S.feed*0.6*Math.abs(S.rpm)/60;
+      const need = tsTip() - t.auto.target;
+      if (need <= 0.001) t.auto.phase = 'out';
+      else if (t.ext >= QUILL_TRAVEL - 0.001) { t.auto.phase = 'out'; toast('Fine corsa del cannotto (180 mm): avvicina di più la contropunta'); }
+      else if (!moveQuill(t.ext + Math.min(need, v*dt))) t.auto = null;
+    } else {
+      if (t.ext > 0.001) moveQuill(t.ext - 60*dt);
+      else { t.auto = null; toast('Foratura completata ✔', 'ok'); }
+    }
+  }
+}
+function startDrill(){
+  const t = S.ts;
+  if (t.mode !== 'drill') return toast('Monta una punta elicoidale nel cannotto', 'bad');
+  if (!t.engaged || Math.abs(t.base - t.baseTarget) > 0.5) return toast('Avvicina prima la contropunta', 'bad');
+  if (!S.running) return toast('Avvia prima il mandrino!', 'bad');
+  let depth = +$('drillDepth').value;
+  if (t.cd && depth > 7) { depth = 6; toast('Punta da centri: profondità impostata a 6 mm (svasatura ⌀8)'); }
+  if (!(depth > 0)) return;
+  const target = Math.max(JAW_FACE + 2, endX() - depth);
+  if (target - JAW_FACE < 2.1) toast('Profondità limitata dalle griffe');
+  t.auto = { phase:'in', target }; S.cycle = null;
+}
+
+// ============================================================ CICLI
+function needSpindle(){ if (!S.running || S.estop) { toast('Avvia prima il mandrino!', 'bad'); return false; } return true; }
+function startCycle(name, moves){ S.autoFeed = null; S.dialTarget = null; S.cycle = { name, moves, i:0 }; toast('Ciclo avviato: ' + name, 'ok'); }
+function prepTool(k, mv){
+  const T = TOOLS[S.tool], ex = endX();
+  if (T.kind === 'int' && S.tipX < ex + 3) mv.push({ x:ex + 6, rapid:true });
+  if (S.tool !== k) {
+    const czS = Math.min(CZ_MAX, Math.max(maxStockR(), 50) + REACH + 6);
+    const cxChuck = 22 + Math.sqrt(Math.max(0, REACH*REACH - (czS - 101)**2)) + 8;
+    const cxNow = S.tipX - T.tip[0];
+    mv.push({ c:[null, czS], rapid:true }, { c:[Math.min(CX_MAX, Math.max(cxNow, cxChuck)), czS], rapid:true }, { tool:k });
+  }
+}
+function cycleRoughing(){
+  if (!needSpindle()) return;
+  const D = +cyD.value, len = +cyL.value, m = MATERIALS[S.mat];
+  let ap = +cyAp.value;
+  if (ap > m.maxAp) { ap = m.maxAp; toast(`Passata ridotta a ${ap} mm`); }
+  if (!(D > 0 && len > 0 && ap > 0)) return toast('Parametri non validi', 'bad');
+  const ex = endX(); if (ex <= JAW_FACE + 6) return toast('Non c\'è materiale da tornire', 'bad');
+  const xEnd = Math.max(ex - len, JAW_FACE + 6);
+  const maxR = maxStockR(xEnd), Rt = D/2;
+  if (Rt >= maxR - 1e-3) return toast('Il diametro è già ≤ ' + D + ' mm in quella zona', 'bad');
+  const xS = ex + 3, mv = [];
+  prepTool(0, mv);
+  mv.push({ r:maxR + 5, rapid:true }, { x:xS, rapid:true });
+  let r = maxR;
+  while (r > Rt + 1e-6) {
+    r = Math.max(Rt, r - ap);
+    mv.push({ x:xS, r, rapid:true }, { x:xEnd + 1, r, fmul:1 }, { x:xEnd + 1.5, r:r + 1, fmul:1 }, { x:xS, r:r + 1, rapid:true });
+  }
+  mv.push({ x:xS, r:maxR + 10, rapid:true });
+  startCycle(`Sgrossatura ⌀${D} × ${len}`, mv);
+}
+function cycleFacing(){
+  if (!needSpindle()) return;
+  const t = +cyFace.value; if (!(t > 0)) return;
+  const ex = endX(), maxR = maxStockR(), target = ex - t;
+  if (target < JAW_FACE + 8) return toast('Pezzo troppo corto per sfacciare', 'bad');
+  const xs = []; let xk = ex + 0.5;
+  for (;;) { if (xk - 1 <= target + 1e-6) { xs.push(target + 1); break; } xs.push(xk); xk -= 1.5; }
+  const mv = []; prepTool(0, mv);
+  mv.push({ r:maxR + 5, rapid:true }, { x:ex + 3, rapid:true });
+  for (const x of xs) mv.push({ x, r:maxR + 3, rapid:true }, { x, r:maxR + 1, rapid:true }, { x, r:0, fmul:1 }, { x, r:maxR + 3, rapid:true });
+  mv.push({ x:ex + 10, r:maxR + 10, rapid:true });
+  startCycle(`Sfacciatura ${t} mm`, mv);
+}
+function cycleGroove(){
+  if (!needSpindle()) return;
+  const z = +gZ.value, w = +gW.value, D = +gD.value;
+  if (!(w >= 3 && D > 0)) return toast('Larghezza minima 3 mm (lama)', 'bad');
+  const xl = S.z0 + z, xr = xl + w;
+  if (xl < JAW_FACE + 4) return toast('Gola troppo vicina alle griffe', 'bad');
+  if (xr > endX()) return toast('Gola oltre la fine del pezzo', 'bad');
+  const maxR = maxStockR(), Rb = D/2;
+  if (maxStockR(xl - 1, xr + 1) - Rb > 22) return toast('Gola troppo profonda per la lama (max 22 mm)', 'bad');
+  if (Rb >= maxStockR(xl, xr)) return toast('Il diametro di fondo è già raggiunto', 'bad');
+  const xs = []; for (let x = xl; x < xr - 3 - 1e-6; x += 2.5) xs.push(x); xs.push(xr - 3);
+  const mv = []; prepTool(1, mv);
+  mv.push({ r:maxR + 5, rapid:true });
+  for (const x of xs) mv.push({ x, r:maxR + 3, rapid:true }, { x, r:maxR + 1, rapid:true }, { x, r:Rb, fmul:0.5 }, { x, r:maxR + 3, rapid:true });
+  mv.push({ r:maxR + 10, rapid:true });
+  startCycle(`Gola ${w} mm a ⌀${D}`, mv);
+}
+function cyclePartOff(){
+  if (!needSpindle()) return;
+  const z = +cyPart.value, x = S.z0 + z - 3;
+  if (x < JAW_FACE + 4) return toast('Posizione troppo vicina alle griffe', 'bad');
+  if (x > endX()) return toast('Posizione oltre la fine del pezzo', 'bad');
+  if (S.ts.engaged) return toast('Allontana la contropunta prima di troncare', 'bad');
+  const maxR = maxStockR();
+  if (maxR > 22 + 0.5 && maxStockR(x - 1, x + 4) > 22) toast('Attenzione: oltre ⌀44 la lama non arriva al centro in un colpo');
+  const mv = []; prepTool(1, mv);
+  mv.push({ r:maxR + 5, rapid:true }, { x, rapid:true }, { x, r:maxR + 1, rapid:true });
+  const rStop = Math.max(0, maxR - 22);
+  mv.push({ x, r:rStop, fmul:0.4 }, { x, r:maxR + 10, rapid:true });
+  startCycle(`Troncatura a Z ${z}`, mv);
+}
+function cycleBoring(){
+  if (!needSpindle()) return;
+  const D = +aD.value, depth = +aP.value, m = MATERIALS[S.mat];
+  let ap = Math.min(+aAp.value, m.maxAp, 3);
+  const ex = endX(), e = endIndex();
+  if (e < 2) return toast('Non c\'è materiale', 'bad');
+  const r0 = S.ri[e-1];
+  if (r0 < 5) return toast('Serve un foro di almeno ⌀10: fora prima con la punta sulla contropunta', 'bad');
+  if (depth > 108) return toast('Profondità massima col bareno: 108 mm', 'bad');
+  let avail = 0; for (let i = e-1; i >= 0 && S.ri[i] >= r0 - 0.05; i--) avail += SEG;
+  if (depth > avail + 0.01) return toast(`Il foro è profondo solo ${avail.toFixed(0)} mm: fora più a fondo`, 'bad');
+  const Rt = D/2;
+  if (Rt <= r0 + 1e-3) return toast('Il foro è già di ⌀' + (2*r0).toFixed(1), 'bad');
+  if (Rt >= maxStockR(ex - depth) - 1.5) return toast('Parete troppo sottile', 'bad');
+  const xS = ex + 6, xB = ex - depth + 1, mv = [];
+  prepTool(2, mv);
+  mv.push({ x:xS, rapid:true }, { x:xS, r:r0 - 0.5, rapid:true });
+  let r = r0;
+  while (r < Rt - 1e-6) {
+    r = Math.min(Rt, r + ap);
+    mv.push({ x:xS, r, rapid:true }, { x:xB, r, fmul:1 }, { x:xB + 0.5, r:r - 0.8, fmul:1 }, { x:xS, r:r - 0.8, rapid:true });
+  }
+  mv.push({ x:xS + 10, rapid:true });
+  startCycle(`Alesatura ⌀${D} × ${depth}`, mv);
+}
+function cycleKnurl(){
+  if (!needSpindle()) return;
+  const L = +kL.value, ex = endX();
+  const xl = Math.max(JAW_FACE + 30, ex - L);
+  if (ex - xl < 10) return toast('Pezzo troppo corto', 'bad');
+  const R = maxStockR(xl, ex), maxR = maxStockR();
+  if (Math.abs(S.rpm) > 450) toast('Consiglio: riduci a 100–300 giri/min per godronare');
+  const mv = []; prepTool(3, mv);
+  mv.push({ r:maxR + 5, rapid:true }, { x:ex - 5.5, rapid:true }, { x:ex - 5.5, r:R + 1, rapid:true },
+          { x:ex - 5.5, r:R - 0.5, fmul:0.3 }, { x:xl + 5, r:R - 0.5, fmul:1.5 }, { x:xl + 5, r:R + 3, rapid:true }, { x:ex + 10, r:maxR + 6, rapid:true });
+  startCycle(`Godronatura L ${L}`, mv);
+}
+function runCycle(dt){
+  const c = S.cycle, mv = c.moves[c.i];
+  if (!mv) { S.cycle = null; toast('Ciclo completato ✔', 'ok'); return; }
+  if (S.estop) { S.cycle = null; return; }
+  if (S.turret.phase) return;
+  if (mv.flip) { if (!mv.started) { mv.started = true; startFlip(mv.reverse); } else if (flip && flip.done) { flip = null; c.i++; } return; }
+  if (mv.tool !== undefined) { if (S.tool === mv.tool) c.i++; else if (!selectTool(mv.tool)) S.cycle = null; return; }
+  const T = TOOLS[S.tool];
+  let tx, tr;
+  if (mv.c) { const cx = S.tipX - T.tip[0], cz = S.rad - T.tip[1]; tx = (mv.c[0] ?? cx) + T.tip[0]; tr = (mv.c[1] ?? cz) + T.tip[1]; }
+  else { tx = mv.x ?? S.tipX; tr = mv.r ?? S.rad; }
+  [tx, tr] = clampTip(T, tx, tr);
+  let v;
+  if (mv.rapid) v = RAPID;
+  else { if (Math.abs(S.rpm) < 20) return; v = S.feed*(mv.fmul || 1)*Math.abs(S.rpm)/60; }
+  const dx = tx - S.tipX, dr = tr - S.rad, dist = Math.hypot(dx, dr), step = v*dt;
+  let ok;
+  if (dist <= step) { ok = tryMove(tx, tr); if (ok) c.i++; }
+  else ok = tryMove(S.tipX + dx/dist*step, S.rad + dr/dist*step);
+  if (!ok) S.cycle = null;
+}
+
+// ============================================================ PEZZO NUOVO
+function newStock(){
+  S.R0 = S.Rg = (+dia.value)/2; S.L = +lenEl.value;
+  const G = Math.min(+gripEl.value, S.L - 20);
+  S.xL = JAW_FACE - G; S.rawLeft = true;
+  S.nSeg = Math.round(S.L/SEG);
+  S.ro = new Float32Array(S.nSeg).fill(S.R0);
+  S.ri = new Float32Array(S.nSeg);
+  S.kn = new Float32Array(S.nSeg);
+  S.z0 = S.rawRight = X(S.nSeg);
+  S.autoFeed = null; S.cycle = null; S.ts.auto = null;
+  if (S.ts.engaged) toggleTail();
+  S.ts.leaving = false; S.ts.ext = 0; S.ts.base = S.ts.baseTarget = TS_PARK; S.ts.extGoal = undefined;
+  // utensile attivo in posizione sicura davanti al pezzo
+  const T = TOOLS[S.tool];
+  [S.tipX, S.rad] = clampTip(T, S.z0 + 25 + (T.kind === 'int' ? 0 : 0), T.kind === 'int' ? S.R0 + 20 : S.R0 + 12);
+  cyD.value = Math.max(2, 2*S.R0 - 10); cyPart.value = -Math.round((S.z0 - JAW_FACE)*0.4); gD.value = Math.max(2, 2*S.R0 - 12);
+  buildJaws(); clearChips(); rebuildStock();
+  gripEl.value = Math.round(JAW_FACE - S.xL); stockHint();
+}
+
+// ============================================================ CAPOVOLGIMENTO PEZZO
+let flip = null;
+function gripRadius(){ let m = 0; const [a, b] = segRange(0, JAW_FACE + 2); for (let i = a; i <= b; i++) if (!isEmpty(i)) m = Math.max(m, S.ro[i]); return m || S.R0; }
+function flipPart(reverse = true){
+  const what = reverse ? 'capovolgere' : 'riposizionare';
+  if (S.cycle || S.turret.phase || flip) return toast('Attendi la fine del movimento in corso', 'bad');
+  if (S.running || Math.abs(S.rpm) > 1) return toast(`Ferma il mandrino prima di ${what} il pezzo`, 'bad');
+  if (S.ts.engaged || S.ts.leaving || Math.abs(S.ts.base - TS_PARK) > 1) return toast('Allontana prima la contropunta', 'bad');
+  const e = endIndex(), Lp = e*SEG, G = +gripEl.value;
+  if (Lp - G < 15) return toast(`Pezzo troppo corto (${Lp.toFixed(1)} mm) per una presa di ${G} mm`, 'bad');
+  const T = TOOLS[S.tool], mv = [], ex = endX(), newEnd = JAW_FACE - G + Lp;
+  if (T.kind === 'int' && S.tipX < ex + 3) mv.push({ x:ex + 6, rapid:true });
+  mv.push({ c:[null, CZ_MAX], rapid:true });
+  mv.push({ c:[Math.min(CX_MAX, Math.max(ex, newEnd) + 150), CZ_MAX], rapid:true });
+  mv.push({ flip:true, reverse });
+  S.autoFeed = null; S.cycle = { name:reverse ? 'Capovolgimento pezzo' : 'Riposizionamento nelle griffe', moves:mv, i:0 };
+  return true;
+}
+function startFlip(reverse){
+  const e = endIndex(), Lp = e*SEG, G = +gripEl.value;
+  const xc = (X(0) + X(e))/2, g = new THREE.Group(); g.position.set(xc, 0, 0); scene.add(g);
+  const m = shade(new THREE.Mesh(stockMesh.geometry, stockMat)); m.position.x = -xc; m.rotation.x = S.spin; g.add(m);
+  stockMesh.visible = false;
+  flip = { g, t:0, xc, newXc:JAW_FACE - G + Lp/2, e, G, done:false, reverse };
+  toast(reverse ? 'Capovolgimento del pezzo…' : 'Riposizionamento del pezzo nelle griffe…');
+}
+function updateFlip(dt){
+  if (!flip || flip.done) return;
+  const f = flip; f.t += dt;
+  const ease = k => k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2, lift = 170;
+  if (f.t < 0.5) { const k = ease(f.t/0.5); f.g.position.y = lift*k; jawsGroup.scale.set(1, 1 + 0.25*k, 1 + 0.25*k); }
+  else if (f.t < 1.5) { const k = ease((f.t - 0.5)/1.0); f.g.position.y = lift; if (f.reverse) f.g.rotation.y = Math.PI*k; f.g.position.x = f.xc + (f.newXc - f.xc)*k; }
+  else if (f.t < 2.0) { const k = ease((f.t - 1.5)/0.5); f.g.position.y = lift*(1 - k); jawsGroup.scale.set(1, 1.25 - 0.25*k, 1.25 - 0.25*k); }
+  else {
+    const n = f.e, ro = new Float32Array(n), ri = new Float32Array(n), kn = new Float32Array(n);
+    if (f.reverse) {
+      for (let i = 0; i < n; i++) { ro[i] = S.ro[n-1-i]; ri[i] = S.ri[n-1-i]; kn[i] = S.kn[n-1-i]; }
+      const oldRightRaw = S.rawRight !== null && Math.abs(endX() - S.rawRight) < 1e-3;
+      const leftWasRaw = S.rawLeft;
+      S.xL = JAW_FACE - f.G; S.nSeg = n; S.ro = ro; S.ri = ri; S.kn = kn;
+      S.z0 = X(n); S.rawLeft = oldRightRaw; S.rawRight = leftWasRaw ? S.z0 : null;
+    } else {
+      // stesso pezzo, stesso verso: scorre soltanto nelle griffe (Z0 si sposta con il pezzo)
+      ro.set(S.ro.subarray(0, n)); ri.set(S.ri.subarray(0, n)); kn.set(S.kn.subarray(0, n));
+      const shift = (JAW_FACE - f.G) - S.xL;
+      S.xL += shift; S.nSeg = n; S.ro = ro; S.ri = ri; S.kn = kn;
+      S.z0 += shift; if (S.rawRight !== null) S.rawRight += shift;
+    }
+    S.Rg = gripRadius(); jawsGroup.scale.set(1, 1, 1); buildJaws();
+    scene.remove(f.g); stockMesh.visible = true; rebuildStock(); stockHint();
+    f.done = true;
+    toast(f.reverse ? 'Pezzo capovolto ✔ — Z azzerato sulla nuova faccia' : `Pezzo riposizionato ✔ — presa ${f.G} mm`, 'ok');
+  }
+}
+
+// ============================================================ AUDIO
+let audio = null;
+function initAudio(){
+  if (audio) return;
+  try {
+    const ctx = new AudioContext();
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    const mo = ctx.createOscillator(); mo.type = 'sawtooth';
+    const mf = ctx.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 350;
+    const mg = ctx.createGain(); mg.gain.value = 0;
+    mo.connect(mf).connect(mg).connect(master); mo.start();
+    const buf = ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    const ns = ctx.createBufferSource(); ns.buffer = buf; ns.loop = true;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2500; nf.Q.value = 1.5;
+    const ng = ctx.createGain(); ng.gain.value = 0;
+    ns.connect(nf).connect(ng).connect(master); ns.start();
+    audio = { ctx, master, mo, mg, nf, ng };
+  } catch (e) { audio = null; }
+}
+function updateAudio(){
+  if (!audio) return;
+  const t = audio.ctx.currentTime, a = Math.abs(S.rpm)/2500;
+  audio.master.gain.setTargetAtTime(S.sound ? 0.5 : 0, t, 0.05);
+  audio.mo.frequency.setTargetAtTime(28 + a*160, t, 0.05);
+  audio.mg.gain.setTargetAtTime(a > 0.002 ? 0.04 + 0.1*a : 0, t, 0.1);
+  audio.ng.gain.setTargetAtTime(Math.min(1, S.load)*0.3, t, 0.04);
+  audio.nf.frequency.setTargetAtTime((TOOLS[S.tool].kind === 'knurl' ? 600 : 1500) + a*3500, t, 0.1);
+}
+addEventListener('pointerdown', initAudio, { once:true });
+addEventListener('keydown', initAudio, { once:true });
+
+// ============================================================ UI
+const $ = id => document.getElementById(id);
+const btnSpindle = $('btnSpindle'), btnEstop = $('btnEstop'), chkRev = $('chkRev'), rpm = $('rpm'), rpmVal = $('rpmVal'), vcHint = $('vcHint');
+const feed = $('feed'), feedVal = $('feedVal'), chkStop = $('chkStop'), stopZ = $('stopZ');
+const gripEl = $('grip');
+const dia = $('dia'), lenEl = $('len'), diaVal = $('diaVal'), lenVal = $('lenVal'), btnTail = $('btnTail'), btnCool = $('btnCool');
+const cyD = $('cyD'), cyL = $('cyL'), cyAp = $('cyAp'), cyFace = $('cyFace'), cyPart = $('cyPart');
+const gZ = $('gZ'), gW = $('gW'), gD = $('gD'), aD = $('aD'), aP = $('aP'), aAp = $('aAp'), kL = $('kL');
+const jogSpeed = $('jogSpeed'), statusEl = $('status'), tsToolSel = $('tsTool');
+
+const toolBtns = $('toolBtns');
+TOOLS.forEach((T, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${T.id}</b>${T.short}<small>${T.name}</small>`;
+  b.onclick = () => { if (S.cycle) { S.cycle = null; toast('Ciclo interrotto'); } selectTool(i); };
+  toolBtns.appendChild(b);
+});
+function updateToolButtons(){ [...toolBtns.children].forEach((b, i) => b.classList.toggle('active', i === S.tool)); }
+
+function setSpindle(on){
+  if (on && S.estop) return toast('Emergenza attiva: ripristina prima il pulsante', 'bad');
+  S.running = on;
+  btnSpindle.textContent = on ? '■ Ferma mandrino' : '▶ Avvia mandrino';
+  btnSpindle.classList.toggle('running', on);
+  if (!on) S.autoFeed = null;
+}
+function emergency(){
+  S.estop = !S.estop;
+  if (S.estop) { setSpindle(false); S.autoFeed = null; S.cycle = null; S.ts.auto = null; toast('ARRESTO DI EMERGENZA', 'bad'); }
+  else toast('Emergenza ripristinata', 'ok');
+  btnEstop.classList.toggle('active', S.estop);
+  btnEstop.textContent = S.estop ? 'RIPRISTINA' : 'STOP EMERG.';
+  estopCap.position.z = S.estop ? 174 : 188; estopBtn.position.z = S.estop ? 167 : 179;
+}
+function engageFeed(dx, dr){
+  if (!S.running) return toast('Avvia il mandrino: l\'avanzamento è comandato dalla barra', 'bad');
+  if (S.turret.phase) return;
+  S.cycle = null; S.dialTarget = null; S.autoFeed = { dx, dr };
+}
+btnSpindle.onclick = () => setSpindle(!S.running);
+btnEstop.onclick = emergency;
+chkRev.onchange = () => S.reverse = chkRev.checked;
+rpm.oninput = () => { S.rpmSet = +rpm.value; rpmVal.textContent = rpm.value; };
+feed.oninput = () => { S.feed = +feed.value; feedVal.textContent = (+feed.value).toFixed(2); };
+chkStop.onchange = () => S.stopEnabled = chkStop.checked;
+stopZ.oninput = () => S.stopZ = +stopZ.value;
+dia.oninput = () => diaVal.textContent = dia.value;
+function stockHint(){ const L = +lenEl.value, G = +gripEl.value; $('gripVal').textContent = G; lenVal.textContent = L;
+  const Lp = S.ro ? endIndex()*SEG : L;
+  $('overhangHint').textContent = `Pezzo attuale: lunghezza ${Lp.toFixed(1)} mm, sporgenza ${(Lp - G).toFixed(1)} mm con presa ${G} mm. Diametro e lunghezza grezzo valgono al prossimo "Nuovo pezzo".`; }
+lenEl.oninput = gripEl.oninput = stockHint; stockHint();
+gripEl.onchange = () => {
+  const G = +gripEl.value, cur = Math.round(JAW_FACE - S.xL);
+  if (G === cur) return;
+  if (!flipPart(false)) { gripEl.value = cur; stockHint(); }
+};
+$('btnFlip').onclick = () => flipPart(true);
+$('mat').onchange = (e) => { S.mat = e.target.value; newStock(); toast('Materiale: ' + MATERIALS[S.mat].name); };
+$('btnNew').onclick = newStock;
+$('hosePos').onchange = (e) => { S.hosePos = e.target.value; buildHose(); if (S.hosePos === 'ritirato' && S.coolant) toast('Ugello ritirato: il refrigerante non arriva sull\'utensile'); };
+// --- tamburi graduati
+const DIAL = { z:{ step:0.1, divs:200, every:20 }, x:{ step:0.025, divs:100, every:10 } };   // x: 0,025 sul raggio = 0,05 sul ⌀
+function makeDialSVG(svg, divs, every){
+  const NS = 'http://www.w3.org/2000/svg', ring = document.createElementNS(NS, 'g');
+  let html = '<circle r="56" fill="#2a3038" stroke="#555f6b" stroke-width="1.5"/><circle r="38" fill="#1b2027"/>';
+  for (let i = 0; i < divs; i++) {
+    const a = i/divs*2*Math.PI, major = i % every === 0, mid = i % (every/2) === 0, r1 = 55, r0 = major ? 45 : mid ? 48 : 51;
+    html += `<line x1="${(Math.sin(a)*r0).toFixed(2)}" y1="${(-Math.cos(a)*r0).toFixed(2)}" x2="${(Math.sin(a)*r1).toFixed(2)}" y2="${(-Math.cos(a)*r1).toFixed(2)}" stroke="#dfe4ea" stroke-width="${major ? 1.4 : 0.6}"/>`;
+    if (major) html += `<text x="${(Math.sin(a)*40).toFixed(2)}" y="${(-Math.cos(a)*40 + 3).toFixed(2)}" fill="#dfe4ea" font-size="7" text-anchor="middle" font-family="Consolas">${i}</text>`;
+  }
+  ring.innerHTML = html; svg.appendChild(ring);
+  const idx = document.createElementNS(NS, 'g');
+  idx.innerHTML = '<polygon points="0,-47 -5,-60 5,-60" fill="#ff4d4d"/><circle r="12" fill="#0f1216" stroke="#555f6b"/>';
+  svg.appendChild(idx);
+  return ring;
+}
+const ringZ = makeDialSVG($('dialZ'), DIAL.z.divs, DIAL.z.every), ringX = makeDialSVG($('dialX'), DIAL.x.divs, DIAL.x.divs/10);
+function dialReadings(){
+  const T = TOOLS[S.tool], cx = S.tipX - T.tip[0], cz = S.rad - T.tip[1];
+  return { z:(S.dial.zz - cx)/DIAL.z.step, x:(S.dial.zx - cz)/DIAL.x.step };   // crescono avanzando in taglio
+}
+function updateDials(){
+  const d = dialReadings();
+  const fmt = (v, n) => { const w = ((Math.round(v) % n) + n) % n, turns = Math.floor(Math.round(v)/n); return `${w} div` + (turns ? ` · giro ${turns > 0 ? '+' : ''}${turns}` : ''); };
+  ringZ.setAttribute('transform', `rotate(${(-d.z/DIAL.z.divs*360).toFixed(2)})`);
+  ringX.setAttribute('transform', `rotate(${(-d.x/DIAL.x.divs*360).toFixed(2)})`);
+  $('dialZr').textContent = fmt(d.z, DIAL.z.divs);
+  $('dialXr').textContent = fmt(d.x, DIAL.x.divs);
+}
+function dialMove(axis, n){
+  if (S.turret.phase) return;
+  if (S.cycle) { S.cycle = null; toast('Ciclo interrotto'); }
+  S.autoFeed = null;
+  const t = S.dialTarget || { x:S.tipX, r:S.rad };
+  if (axis === 'z') t.x += n*DIAL.z.step; else t.r -= n*DIAL.x.step;   // Z: n<0 = verso il mandrino · X: n>0 = verso l'asse
+  const T = TOOLS[S.tool];
+  [t.x, t.r] = clampTip(T, t.x, t.r);
+  // allinea il bersaglio alla divisione esatta del tamburo
+  const cx = t.x - T.tip[0], cz = t.r - T.tip[1];
+  t.x = S.dial.zz - Math.round((S.dial.zz - cx)/DIAL.z.step)*DIAL.z.step + T.tip[0];
+  t.r = S.dial.zx - Math.round((S.dial.zx - cz)/DIAL.x.step)*DIAL.x.step + T.tip[1];
+  S.dialTarget = t;
+}
+document.querySelectorAll('[data-dz]').forEach(b => b.onclick = () => dialMove('z', +b.dataset.dz));
+document.querySelectorAll('[data-dx]').forEach(b => b.onclick = () => dialMove('x', +b.dataset.dx));
+[['dialZ', 'z'], ['dialX', 'x']].forEach(([id, ax]) => $(id).addEventListener('wheel', (e) => { e.preventDefault(); dialMove(ax, (e.deltaY < 0 ? 1 : -1)*(e.shiftKey ? 10 : 1)); }, { passive:false }));
+$('dialZero').onclick = () => { const T = TOOLS[S.tool]; S.dial.zz = S.tipX - T.tip[0]; S.dial.zx = S.rad - T.tip[1]; toast('Tamburi azzerati sulla posizione attuale', 'ok'); };
+$('goZbtn').onclick = () => { const v = parseFloat($('goZ').value); if (isNaN(v)) return; S.cycle = null; S.autoFeed = null; S.dialTarget = { x:S.z0 + v, r:(S.dialTarget || S).r ?? S.rad }; if (S.dialTarget.r === undefined) S.dialTarget.r = S.rad; };
+$('goXbtn').onclick = () => { const v = parseFloat($('goX').value); if (isNaN(v) || v < 0) return; S.cycle = null; S.autoFeed = null; S.dialTarget = { x:(S.dialTarget ? S.dialTarget.x : S.tipX), r:v/2 }; };
+$('btnMeasure').onclick = () => setMeasure(!S.measure);
+btnTail.onclick = toggleTail;
+tsToolSel.onchange = () => setTsMode(tsToolSel.value);
+$('btnDrill').onclick = startDrill;
+btnCool.onclick = () => { S.coolant = !S.coolant; btnCool.classList.toggle('on', S.coolant); };
+$('btnClean').onclick = clearChips;
+$('btnZeroZ').onclick = () => { S.z0 = endX(); toast('Z azzerato sulla faccia del pezzo', 'ok'); dirty = true; };
+$('afL').onclick = () => engageFeed(-1, 0);
+$('afR').onclick = () => engageFeed(1, 0);
+$('afIn').onclick = () => engageFeed(0, -1);
+$('afOut').onclick = () => engageFeed(0, 1);
+$('afStop').onclick = () => S.autoFeed = null;
+$('cyRough').onclick = cycleRoughing;
+$('cyFaceGo').onclick = cycleFacing;
+$('cyGroove').onclick = cycleGroove;
+$('cyPartGo').onclick = cyclePartOff;
+$('cyBore').onclick = cycleBoring;
+$('cyKnurl').onclick = cycleKnurl;
+$('cyStop').onclick = () => { if (S.cycle) { S.cycle = null; toast('Ciclo interrotto'); } S.ts.auto = null; };
+$('chkFollow').onchange = (e) => S.follow = e.target.checked;
+$('chkNames').onchange = (e) => { S.names = e.target.checked; if (!S.names) tipEl.style.display = 'none'; };
+$('chkSound').onchange = (e) => S.sound = e.target.checked;
+
+const keys = {}; const uiJog = { x:0, r:0 }; let uiQuill = 0;
+function holdButton(b, on, off){
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); on(); b.setPointerCapture?.(e.pointerId); });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev => b.addEventListener(ev, off));
+}
+document.querySelectorAll('[data-jog]').forEach(b => {
+  const [x, r] = b.dataset.jog.split(',').map(Number);
+  holdButton(b, () => { uiJog.x = x; uiJog.r = r; }, () => { uiJog.x = 0; uiJog.r = 0; });
+});
+document.querySelectorAll('[data-quill]').forEach(b => holdButton(b, () => uiQuill = +b.dataset.quill, () => uiQuill = 0));
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
+  if (e.target.tagName === 'SELECT') return;
+  keys[e.key] = true; keys.shift = e.shiftKey; keys.ctrl = e.ctrlKey;
+  if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (e.key === ' ') setSpindle(!S.running);
+  else if (e.key === 'Escape') emergency();
+  else if (k === 'f') engageFeed(-1, 0);
+  else if (k === 's') S.autoFeed = null;
+  else if (k === 'c') btnCool.click();
+  else if (k === 'n') newStock();
+  else if (k === 'm') setMeasure(!S.measure);
+  else if ('1234'.includes(k)) { S.cycle = null; selectTool(+k - 1); }
+});
+addEventListener('keyup', (e) => { keys[e.key] = false; keys[e.key.toLowerCase()] = false; keys.shift = e.shiftKey; keys.ctrl = e.ctrlKey; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; uiJog.x = uiJog.r = 0; uiQuill = 0; });
+
+let tween = null;
+function flyTo(p, t){ tween = { p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), k:0 }; }
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  const v = b.dataset.view, c = slideG.position;
+  if (v === 'op')     flyTo([330, 200, 760], [190, -40, 60]);
+  if (v === 'tool')   flyTo([S.tipX + 90, 80, S.rad + 170], [S.tipX - 5, 0, S.rad*0.5]);
+  if (v === 'turret') flyTo([c.x + 200, 110, c.z + 230], [c.x - 40, -30, c.z - 40]);
+  if (v === 'top')    flyTo([240, 900, 200], [240, 0, 40]);
+  if (v === 'all')    flyTo([700, 600, 1700], [380, -300, 0]);
+});
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let mouseIn = false, mouseXY = [0, 0], lastPick = 0;
+const tipEl = $('tip');
+let pickList = [];
+function refreshPick(){ pickList = []; scene.traverse(o => { if (o.isMesh && o.userData.part) pickList.push(o); }); }
+canvas.addEventListener('pointermove', (e) => { mouseIn = true; mouseXY = [e.clientX, e.clientY]; const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1); });
+canvas.addEventListener('pointerleave', () => { mouseIn = false; tipEl.style.display = 'none'; });
+canvas.addEventListener('pointerdown', (e) => {
+  const r = canvas.getBoundingClientRect();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  if (ray.intersectObjects([estopBase, estopBtn, estopCap], false)[0]) emergency();
+});
+function updatePick(now){
+  if (!(S.names || S.measure) || !mouseIn || now - lastPick < 90) return;
+  lastPick = now;
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickList, false)[0];
+  if (hit && S.measure && hit.object === stockMesh) {
+    const p = hit.point, r = Math.hypot(p.y, p.z), face = Math.abs(hit.face.normal.x) > 0.7;
+    tipEl.textContent = face ? `📏 Faccia a Z = ${(p.x - S.z0).toFixed(2)}  (a ⌀${(2*r).toFixed(2)})` : `📏 ⌀ ${(2*r).toFixed(2)} mm  ·  Z = ${(p.x - S.z0).toFixed(2)}`;
+    tipEl.style.display = 'block'; tipEl.style.left = (mouseXY[0] + 14) + 'px'; tipEl.style.top = (mouseXY[1] + 12) + 'px';
+  } else if (hit && S.names) { tipEl.textContent = hit.object.userData.part; tipEl.style.display = 'block'; tipEl.style.left = (mouseXY[0] + 14) + 'px'; tipEl.style.top = (mouseXY[1] + 12) + 'px'; }
+  else tipEl.style.display = 'none';
+}
+
+// ============================================================ LOOP
+const droX = $('droX'), droZ = $('droZ'), droS = $('droS'), droVc = $('droVc'), droF = $('droF'), droT = $('droT'), droQ = $('droQ'), droQrow = $('droQrow');
+const loadBar = $('loadBar'), loadTxt = $('loadTxt');
+const clock = new THREE.Clock(); let uiTimer = 0;
+const lastC = new THREE.Vector3();
+
+function update(dt){
+  frameVol = 0; S.knPen = 0; chipSpot = null;
+  const target = S.running && !S.estop ? (S.reverse ? -1 : 1)*S.rpmSet : 0;
+  const acc = S.estop ? 5000 : 1500, d = target - S.rpm;
+  S.rpm += Math.sign(d)*Math.min(Math.abs(d), acc*dt);
+  S.spin += S.rpm/60*2*Math.PI*dt;
+  if (Math.abs(S.rpm) > 1) S.lead += S.rpm/60*2*Math.PI*dt*0.25;
+
+  updateTurret(dt);
+
+  // jog manuale
+  let jx = uiJog.x, jr = uiJog.r;
+  if (keys.ArrowLeft) jx = -1; if (keys.ArrowRight) jx = 1;
+  if (keys.ArrowUp) jr = -1; if (keys.ArrowDown) jr = 1;
+  if ((jx || jr) && !S.turret.phase) {
+    if (S.cycle) { S.cycle = null; toast('Ciclo interrotto dal movimento manuale'); }
+    S.autoFeed = null; S.dialTarget = null;
+    const sp = keys.shift ? 60 : keys.ctrl ? 1 : +jogSpeed.value, l = Math.hypot(jx, jr);
+    S.jogV = Math.min(sp, S.jogV + sp*dt/0.12);            // breve rampa di accelerazione
+    if (!tryMove(S.tipX + jx/l*S.jogV*dt, S.rad + jr/l*S.jogV*dt)) S.jogV = 0;
+  } else S.jogV = 0;
+  // movimento comandato dai tamburi graduati
+  if (S.dialTarget && !S.turret.phase && !S.estop) {
+    const dx = S.dialTarget.x - S.tipX, dr = S.dialTarget.r - S.rad, dist = Math.hypot(dx, dr);
+    const v = Math.max(0.5, Math.min(+jogSpeed.value, dist*6 + 0.5)), step = v*dt;   // rallenta in avvicinamento
+    if (dist <= step) { if (tryMove(S.dialTarget.x, S.dialTarget.r)) { S.tipX = S.dialTarget.x; S.rad = S.dialTarget.r; } S.dialTarget = null; }
+    else if (!tryMove(S.tipX + dx/dist*step, S.rad + dr/dist*step)) S.dialTarget = null;
+  }
+  // cannotto manuale
+  let qd = uiQuill; if (keys.q) qd = -1; if (keys.e) qd = 1;
+  if (qd && !S.ts.leaving) {
+    S.ts.auto = null;
+    if (Math.abs(S.ts.base - S.ts.baseTarget) > 0.5 || !S.ts.engaged) { if (qd < 0) toast('Avvicina prima la contropunta'); }
+    else moveQuill(S.ts.ext - qd*(keys.shift ? 20 : 4)*dt);
+  }
+  // avanzamento automatico
+  if (S.autoFeed && !S.estop) {
+    const T = TOOLS[S.tool], step = S.feed*Math.abs(S.rpm)/60*dt;
+    let nx = S.tipX + S.autoFeed.dx*step, nr = S.rad + S.autoFeed.dr*step, done = '';
+    if (S.stopEnabled && S.autoFeed.dx < 0) { const sx = S.z0 + S.stopZ; if (nx <= sx) { nx = Math.min(S.tipX, sx); done = 'Battuta Z raggiunta'; } }
+    if (S.autoFeed.dr < 0 && nr <= T.rMin) { nr = T.rMin; done = 'Asse raggiunto'; }
+    const [cx, cr] = clampTip(T, nx, nr);
+    if (cx !== nx || cr !== nr) done = 'Fine corsa';
+    if (!tryMove(cx, cr)) S.autoFeed = null;
+    else if (done) { S.autoFeed = null; toast(done + ' — avanzamento disinserito', 'ok'); }
+  }
+  if (S.cycle) runCycle(dt);
+  updateTail(dt);
+  updateFlip(dt);
+
+  // carico, trucioli
+  const mrr = frameVol/Math.max(dt, 1e-3);
+  S.cutRate += (mrr - S.cutRate)*Math.min(1, dt*8);
+  S.load = S.cutRate/MATERIALS[S.mat].mrr + S.knPen*0.6*Math.abs(S.rpm)/300;
+  chipAcc += frameVol;
+  const chipVol = S.mat === 'alluminio' ? 6 : 3;
+  let n = Math.floor(chipAcc/chipVol); chipAcc -= n*chipVol;
+  n = Math.min(n, 8);
+  if (frameVol > 0 && n === 0 && Math.random() < 0.3) n = 1;
+  if (chipSpot) for (let i = 0; i < n; i++) spawnChip(chipSpot);
+  updateChips(dt); updateCoolant(dt); updateFalling(dt);
+
+  // ricostruzione del pezzo a ogni frame (rallenta solo se la geometria diventa molto pesante)
+  if (dirty && performance.now() - lastBuild > Math.min(40, buildCost*1.5)) rebuildStock();
+
+  // posizionamento
+  const T = TOOLS[S.tool];
+  const cx = S.tipX - T.tip[0], cz = S.rad - T.tip[1];
+  spindle.rotation.x = S.spin; stockMesh.rotation.x = S.spin;
+  saddle.position.x = cx;
+  slideG.position.set(cx, 0, cz);
+  tail.position.x = S.ts.base;
+  quillG.position.x = 130 - S.ts.qFront - S.ts.ext;
+  if (liveCenter) liveCenter.rotation.x = S.ts.engaged && Math.abs(tsTip() - centerSeat()) < 0.6 ? S.spin : 0;
+  apronWheel.rotation.z = Math.PI/2 + (S.dial.zz - cx)/20*Math.PI*2;     // 20 mm/giro, 200 div
+  crossWheel.rotation.z = Math.PI/2 + (S.dial.zx - cz)/2.5*Math.PI*2;    // 2,5 mm/giro sul raggio, 100 div
+  crossScrew.rotation.z = crossWheel.rotation.z;
+  tailWheel.rotation.x = S.ts.base/8 + S.ts.ext/2;
+  leadScrew.rotation.x = S.lead; feedRod.rotation.x = S.lead*1.6;
+  feedLever.rotation.x = S.autoFeed ? -0.5 : 0;
+
+  if (tween) {
+    tween.k = Math.min(1, tween.k + dt/0.8);
+    const k = tween.k < 0.5 ? 2*tween.k*tween.k : 1 - Math.pow(-2*tween.k + 2, 2)/2;
+    camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k);
+    if (tween.k >= 1) tween = null;
+  } else if (S.follow) {
+    const dv = new THREE.Vector3(cx - lastC.x, 0, cz - lastC.z);
+    camera.position.add(dv); controls.target.add(dv);
+  }
+  lastC.set(cx, 0, cz);
+}
+
+function updateUI(){
+  const m = MATERIALS[S.mat], T = TOOLS[S.tool];
+  droX.textContent = (2*S.rad).toFixed(3);
+  droZ.textContent = (S.tipX - S.z0).toFixed(3);
+  const n = Math.abs(S.rpm);
+  droS.textContent = Math.round(n) + (S.rpm < -1 ? ' ↺' : '');
+  const rAt = stockRAt(S.tipX);
+  const D = T.kind === 'int' ? 2*S.rad : (rAt > 0 ? 2*Math.min(rAt, Math.max(S.rad, 0.01)) : 2*maxStockR());
+  const vc = Math.PI*D*n/1000;
+  droVc.textContent = vc.toFixed(0);
+  droVc.style.color = n < 1 ? '#fff' : vc < m.vc[0] ? '#f0c020' : vc > m.vc[1] ? '#ff5050' : '#4dff88';
+  const cm = S.cycle && S.cycle.moves[S.cycle.i];
+  const feeding = (S.autoFeed || (cm && !cm.rapid && cm.tool === undefined) || (S.ts.auto && S.ts.auto.phase === 'in')) && n > 1;
+  droF.textContent = feeding ? (S.feed*n*(S.ts.auto ? 0.6 : (cm?.fmul || 1))).toFixed(0) : '0';
+  droQrow.style.display = S.ts.mode === 'drill' && S.ts.engaged ? 'flex' : 'none';
+  droQ.textContent = (tsTip() - S.z0).toFixed(1);
+  droT.textContent = `${T.id} · ${T.name}` + (S.turret.phase ? '  ⟳' : '');
+  loadBar.style.width = Math.min(100, S.load/1.2*100) + '%';
+  loadTxt.textContent = Math.round(S.load*100) + '%';
+  const vcMid = (m.vc[0] + m.vc[1])/2, Dr = Math.max(2, 2*maxStockR());
+  vcHint.innerHTML = `${m.name}: Vc consigliata ${m.vc[0]}–${m.vc[1]} m/min<br>Per ⌀${Dr.toFixed(0)} → circa <b>${Math.round(vcMid*1000/(Math.PI*Dr))}</b> giri/min · ap max ${m.maxAp} mm`;
+  let st;
+  if (S.estop) st = '⛔ EMERGENZA ATTIVA';
+  else if (S.turret.phase) st = 'CAMBIO UTENSILE…';
+  else if (S.cycle) st = `CICLO: ${S.cycle.name} (${Math.min(S.cycle.i + 1, S.cycle.moves.length)}/${S.cycle.moves.length})` + (n < 20 ? ' – attesa mandrino' : '');
+  else if (S.ts.auto) st = S.ts.auto.phase === 'in' ? 'FORATURA IN CORSO' : 'RITORNO PUNTA';
+  else if (S.autoFeed) st = 'AVANZAMENTO ' + (S.autoFeed.dx ? 'LONGITUDINALE' : 'TRASVERSALE') + (S.autoFeed.dx < 0 || S.autoFeed.dr < 0 ? ' ◀' : ' ▶');
+  else if (n > 1) st = S.load > 0.02 ? (T.kind === 'knurl' && S.knPen > 0 ? 'GODRONATURA' : 'IN TAGLIO') : 'MANDRINO IN ROTAZIONE';
+  else st = 'PRONTO';
+  if (S.load > 1) st += ' · SOVRACCARICO!';
+  statusEl.textContent = st;
+  statusEl.style.color = S.estop || S.load > 1 ? '#ff5050' : '#f0a020';
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  controls.update();
+  updateAudio();
+  const now = performance.now();
+  updatePick(now);
+  if (now - uiTimer > 60) { updateUI(); updateDials(); uiTimer = now; }
+  if (S.measure && dimsDirty && now - lastDims > 300) buildDims();
+  if (S.measure) dimsG.rotation.x = Math.atan2(-camera.position.y, camera.position.z);  // piano delle quote rivolto verso l'osservatore
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+
+buildQuill();
+buildHose();
+newStock();
+updateToolButtons();
+refreshPick();
+setInterval(refreshPick, 2000);
+document.getElementById('loading').remove();
+toast('Avvia il mandrino (Spazio) e muovi l\'utensile con le frecce · cambio utensile con 1–4');
+animate();
+window.__S = S; window.__api = { camera, controls, slideG, selectTool, toggleTail, startDrill, cycleBoring, cycleKnurl, cycleGroove, cyclePartOff, cycleRoughing, endX };
+</script>
+</body>
+</html>

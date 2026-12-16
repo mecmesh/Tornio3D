@@ -1,0 +1,6 @@
+# immagini delle prove: non servono online
+immagini-prova-*/
+__pycache__/
+*.tmp
+Thumbs.db
+desktop.ini

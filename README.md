@@ -1,0 +1,45 @@
+# Tornio parallelo · simulatore 3D
+
+Simulatore 3D di un tornio parallelo per la scuola, con un tornio CNC nella stessa stanza.
+Ideato da **Federico Celli** · ISI Garfagnana · Laboratorio di macchine utensili.
+
+**▶ Apri il simulatore:** usa il link di GitHub Pages di questo repository (Settings → Pages).
+
+## Cosa si può fare
+
+- Tornire un pezzo vero con carro, slitta trasversale e carrellino superiore, ognuno con il suo tamburo graduato (1 divisione = 0,1 mm).
+- Usare 4 utensili (sgrossatore, troncatore, bareno, godronatore), la contropunta, la punta da centri e la punta elicoidale.
+- Usare i cicli automatici, il refrigerante e l'avanzamento automatico, regolando velocità e avanzamento con le leve del cambio e della scatola Norton.
+- Misurare il pezzo, vedere il disegno quotato e salvare o caricare il lavoro e gli esercizi.
+- Comandarlo con un joystick o un controller Xbox (vedi [JOYSTICK.md](JOYSTICK.md)).
+- Usarlo in **realtà virtuale** con Meta Quest, con i controller o con le **mani**: prendi i volantini e li giri, prendi il pezzo e ne vedi il disegno quotato.
+- Aprire il tornio CNC (simulatore del controllo in stile Haas) nella stessa stanza.
+
+## Come si usa
+
+| Dove | Come |
+|---|---|
+| **Online** | Apri il link di GitHub Pages con Chrome o Edge. |
+| **Senza internet** | Scarica [`distribuzione/Tornio3D.html`](distribuzione/Tornio3D.html): è un solo file e contiene tutto. Aprilo con Chrome o Edge. |
+| **Meta Quest** | Apri il link di GitHub Pages nel browser del visore e premi il pulsante della VR. La realtà virtuale funziona solo con un indirizzo `https://`. |
+
+Il manuale è in [Manuale-Tornio3D.pdf](Manuale-Tornio3D.pdf).
+
+## Cartelle
+
+- `index.html`: il programma (usa `lib/three-r170.js` e `haas/`).
+- `distribuzione/`: il file unico da dare agli studenti e gli script per Windows.
+- `versioni/`: le versioni precedenti (V1 … V9).
+- `crea-distribuzione.py`: ricrea `distribuzione/Tornio3D.html` da `index.html`.
+
+## Licenza
+
+© 2026 Federico Celli · [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it).
+Puoi usarlo, copiarlo e modificarlo, alle seguenti condizioni:
+- devi citare l'autore;
+- non puoi usarlo per scopi commerciali;
+- se lo modifichi, devi condividerlo con la stessa licenza.
+
+La grafica 3D usa [three.js](https://threejs.org) (licenza MIT, © three.js authors).
+
+Il simulatore del tornio CNC è un progetto didattico: non è un prodotto Haas Automation e non è collegato né approvato da Haas Automation. "Haas" è un marchio dei rispettivi proprietari e qui è usato solo per indicare lo stile del controllo simulato.
