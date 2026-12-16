@@ -3,7 +3,7 @@
 Simulatore 3D di un tornio parallelo per la scuola, con un tornio CNC nella stessa stanza.
 Ideato da **Federico Celli** · ISI Garfagnana · Laboratorio di macchine utensili.
 
-**▶ Apri il simulatore:** usa il link di GitHub Pages di questo repository (Settings → Pages).
+**▶ Apri il simulatore: https://mecmesh.github.io/Tornio3D/**
 
 ## Cosa si può fare
 
@@ -19,9 +19,9 @@ Ideato da **Federico Celli** · ISI Garfagnana · Laboratorio di macchine utensi
 
 | Dove | Come |
 |---|---|
-| **Online** | Apri il link di GitHub Pages con Chrome o Edge. |
+| **Online** | Apri https://mecmesh.github.io/Tornio3D/ con Chrome o Edge. |
 | **Senza internet** | Scarica [`distribuzione/Tornio3D.html`](distribuzione/Tornio3D.html): è un solo file e contiene tutto. Aprilo con Chrome o Edge. |
-| **Meta Quest** | Apri il link di GitHub Pages nel browser del visore e premi il pulsante della VR. La realtà virtuale funziona solo con un indirizzo `https://`. |
+| **Meta Quest** | Apri https://mecmesh.github.io/Tornio3D/ nel browser del visore e premi il pulsante della VR. La realtà virtuale funziona solo con un indirizzo `https://`. |
 
 Il manuale è in [Manuale-Tornio3D.pdf](Manuale-Tornio3D.pdf).
 
