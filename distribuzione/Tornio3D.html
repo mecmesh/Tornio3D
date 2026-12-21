@@ -3076,7 +3076,7 @@ function dialMove(axis, n){
   const T = TOOLS[S.tool];
   if (S.dialTarget && !!S.dialTarget.comp !== (axis === 'c')) S.dialTarget = null;   // cambia volantino: riparte da dove si trova
   if (axis === 'c') {                    // carrellino superiore: muove solo l'utensile lungo Z, il carro resta fermo
-    const t = S.dialTarget || { x:S.tipX, r:S.rad, comp:true, c:S.comp };
+    const t = S.dialTarget || { x:S.tipX, r:S.rad, comp:true, c:S.comp }; delete t.hand;
     let c = t.c + n*DIAL.c.step;
     c = S.dial.zc - Math.round((S.dial.zc - c)/DIAL.c.step)*DIAL.c.step;
     const saddleX = S.tipX - T.tip[0] - S.comp;
@@ -3084,7 +3084,7 @@ function dialMove(axis, n){
     if (Math.abs(c - t.c) < 1e-6 && n) { const tw = performance.now(); if (!(tw - (dialMove.warnC || 0) < 2000)) { dialMove.warnC = tw; toast('Carrellino a fine corsa: sposta il carro', 'bad'); } }
     t.c = c; t.x = saddleX + c + T.tip[0]; S.dialTarget = t; return;
   }
-  const t = S.dialTarget || { x:S.tipX, r:S.rad };
+  const t = S.dialTarget || { x:S.tipX, r:S.rad }; delete t.hand;
   if (axis === 'z') t.x += n*DIAL.z.step; else t.r -= n*DIAL.x.step;   // Z: n<0 = verso il mandrino · X: n>0 = verso l'asse
   [t.x, t.r] = clampTip(T, t.x, t.r);
   // allinea il bersaglio alla divisione esatta del tamburo
@@ -3211,6 +3211,16 @@ canvas.addEventListener('pointerup', (e) => {
 const SPEEDS = [50, 71, 100, 140, 200, 280, 400, 560, 800, 1120, 1600, 2240];   // gamma di velocità del cambio (giri/min)
 const FEEDS = [0.05, 0.08, 0.10, 0.12, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50];     // avanzamenti della scatola Norton (mm/giro)
 const nearIdx = (list, v) => list.reduce((b, x, i) => Math.abs(x - v) < Math.abs(list[b] - v) ? i : b, 0);
+// posizioni (angolo rotation.x) di ogni leva che si può spostare a mano: velocità = p0 + 3·p1 + 6·p2, avanzamento = p0 + 4·p1
+const LEVER_POS = { speed:[[-0.6, -0.15, 0.3], [-0.45, 0.15], [-0.5, -0.15]], feed:[[-0.5, -0.2, 0.1, 0.4], [-0.4, 0.1, 0.6]] };
+function leverCombo(kind){
+  if (kind === 'speed') { const i = nearIdx(SPEEDS, +rpm.value); return [i % 3, Math.floor(i/3) % 2, Math.floor(i/6)]; }
+  const j = nearIdx(FEEDS, +feed.value); return [j % 4, Math.floor(j/4)];
+}
+function setLeverCombo(kind, c){
+  if (kind === 'speed') { const v = SPEEDS[c[0] + 3*c[1] + 6*c[2]]; rpm.value = v; rpm.dispatchEvent(new Event('input')); return `Velocità: ${v} giri/min`; }
+  const j = Math.min(FEEDS.length - 1, c[0] + 4*c[1]), v = FEEDS[j]; feed.value = v; feed.dispatchEvent(new Event('input')); return `Avanzamento: ${v.toFixed(2).replace('.', ',')} mm/giro`;
+}
 function updateMachineLevers(){                     // le leve mostrano la combinazione scelta
   const i = nearIdx(SPEEDS, +rpm.value), j = nearIdx(FEEDS, +feed.value);
   if (speedLevers.length === 3) { speedLevers[0].rotation.x = -0.6 + 0.45*(i % 3); speedLevers[1].rotation.x = -0.45 + 0.6*(Math.floor(i/3) % 2); speedLevers[2].rotation.x = -0.5 + 0.35*Math.floor(i/6); }
@@ -3334,7 +3344,7 @@ function update(dt){
   // movimento comandato dai tamburi graduati
   if (S.dialTarget && !S.turret.phase && !S.estop) {
     const dx = S.dialTarget.x - S.tipX, dr = S.dialTarget.r - S.rad, dist = Math.hypot(dx, dr);
-    const v = Math.max(0.5, Math.min(+jogSpeed.value, dist*6 + 0.5)), step = v*dt;   // rallenta in avvicinamento
+    const v = Math.max(0.5, Math.min(S.dialTarget.hand ? 150 : +jogSpeed.value, dist*(S.dialTarget.hand ? 25 : 6) + 0.5)), step = v*dt;   // rallenta in avvicinamento; girato a mano segue subito la mano
     const t = S.dialTarget, x0 = S.tipX;
     if (dist <= step) { if (tryMove(t.x, t.r)) { S.tipX = t.x; S.rad = t.r; } S.dialTarget = null; }
     else if (!tryMove(S.tipX + dx/dist*step, S.rad + dr/dist*step)) S.dialTarget = null;
@@ -4673,9 +4683,14 @@ function wheelAt(p){
 function wheelAngle(g, p){ const l = g.axis === 'c' ? compCollar.worldToLocal(p.clone()) : g.obj.parent.worldToLocal(p.clone()).sub(g.obj.position); return g.axis === 'q' ? Math.atan2(l.z, l.y) : Math.atan2(l.y, l.x); }
 function grabTarget(p){
   const w = wheelAt(p); if (w) return w;
-  for (const o of [feedLever, ...speedLevers, ...nortonLevers]) { grabBox.setFromObject(o).expandByScalar(30); if (grabBox.containsPoint(p)) return { type:'lever', key:machineKey(o) }; }
+  for (const o of [feedLever, ...speedLevers, ...nortonLevers]) { grabBox.setFromObject(o).expandByScalar(30); if (grabBox.containsPoint(p)) {
+    const si = speedLevers.indexOf(o), ni = nortonLevers.indexOf(o);
+    if (si >= 0) return { type:'mlever', kind:'speed', n:si, obj:o };
+    if (ni >= 0 && ni < 2) return { type:'mlever', kind:'feed', n:ni, obj:o };
+    return { type:'lever', key:machineKey(o) }; } }
   if (chuckHasPiece() && stockMesh.visible) { grabBox.setFromObject(stockMesh).expandByScalar(30); if (grabBox.containsPoint(p)) return { type:'piece', from:'chuck' }; }
   for (const b of benchItems) { grabBox.setFromObject(b.m).expandByScalar(30); if (grabBox.containsPoint(p)) return { type:'piece', from:'bench', item:b }; }
+  if (tailBodyBox().containsPoint(p)) return { type:'tail' };
   return null;
 }
 // mat = matrice della mano (posizione del punto di presa + rotazione del polso / controller)
@@ -4732,6 +4747,15 @@ function grabStart(who, p, mat){
     if (t.key === 'auto') vrPress('feed'); else vrOpenPage(t.key);
     return { type:'lever', done:true };
   }
+  if (t.type === 'mlever') {
+    const P = LEVER_POS[t.kind][t.n], k = leverCombo(t.kind)[t.n];
+    return Object.assign(t, { k, da:P[k] - leverAngle(t.obj, p) });
+  }
+  if (t.type === 'tail') {
+    if (S.ts.auto) { toast('Aspetta che finisca la foratura', 'bad'); return { type:'none', done:true }; }
+    S.ts.leaving = false; S.ts.engaged = false; S.ts.extGoal = undefined; btnTail.textContent = 'Avvicina contropunta'; btnTail.classList.remove('on');
+    return Object.assign(t, { dx:S.ts.base - p.x });
+  }
   if (t.type === 'wheel') {
     if (t.axis === 'q' && !S.ts.engaged) { toast('Avvicina prima la contropunta al pezzo', 'bad'); return { type:'none', done:true }; }
     if (t.axis !== 'q' && vr.on) vrShowDial(t.axis);
@@ -4753,8 +4777,28 @@ function grabStart(who, p, mat){
   placePieceTag(t);
   return t;
 }
+// corpo della contropunta (senza cannotto e punta): si afferra e si fa scorrere sul bancale
+function tailBodyBox(){ const b = S.ts.base; return grabBox.set(new THREE.Vector3(b + 90, BED_TOP - 20, -140), new THREE.Vector3(b + 370, 70, 140)); }
+// angolo della leva che segue la mano: la leva gira attorno al proprio perno (asse X), l'asta è lungo +Z
+function leverAngle(o, p){ const l = o.parent.worldToLocal(p.clone()).sub(o.position); return Math.atan2(-l.y, l.z); }
+function tailMinBase(){            // la punta si ferma sulla faccia del pezzo (o nel centrino)
+  const t = S.ts, tip = t.mode === 'center' ? centerSeat() : endX() + 1;
+  return Math.min(t.base, tip - (130 - t.qFront - t.ext));
+}
 function grabMove(g, p, mat, buzz){
   if (!g || g.done) return;
+  if (g.type === 'tail') {
+    const want = Math.min(TS_PARK, Math.max(tailMinBase(), p.x + g.dx));
+    if (want <= tailMinBase() + 0.01 && !g.touch) { g.touch = true; buzz && buzz(); } else if (want > tailMinBase() + 5) g.touch = false;
+    S.ts.baseTarget = want; return;
+  }
+  if (g.type === 'mlever') {
+    const P = LEVER_POS[g.kind][g.n], a = Math.min(P[P.length - 1] + 0.1, Math.max(P[0] - 0.1, leverAngle(g.obj, p) + g.da));
+    const k = nearIdx(P, a);
+    if (k !== g.k) { const c = leverCombo(g.kind); c[g.n] = k; g.k = k; g.msg = setLeverCombo(g.kind, c); buzz && buzz(); }
+    updateMachineLevers(); g.obj.rotation.x = a;              // mentre la tieni la leva segue la mano
+    return;
+  }
   if (g.type === 'wheel') {
     const a = wheelAngle(g, p); let d = a - g.last; d = Math.atan2(Math.sin(d), Math.cos(d)); g.last = a;
     if (Math.abs(d) > 1.2) return;              // salto strano del tracciamento: ignora
@@ -4765,13 +4809,21 @@ function grabMove(g, p, mat, buzz){
       if (Math.abs(want - g.sent) >= 0.1) { moveQuill(S.ts.ext + (want - g.sent)); g.sent = want; buzz && buzz(); }
     } else {
       const want = g.axis === 'z' ? Math.round(-g.total*200/(2*Math.PI)) : g.axis === 'c' ? Math.round(g.total*100/(2*Math.PI)) : Math.round(g.total*100/(2*Math.PI));
-      if (want !== g.sent) { dialMove(g.axis, want - g.sent); g.sent = want; buzz && buzz(); }
+      if (want !== g.sent) { dialMove(g.axis, want - g.sent); g.sent = want; if (S.dialTarget) S.dialTarget.hand = true; buzz && buzz(); }
     }
     return;
   }
   if (g.type === 'piece') { g.mesh.matrix.copy(mat).multiply(g.offset); placePieceTag(g); }
 }
 function grabEnd(g, p){
+  if (g && !g.done && g.type === 'mlever') { updateMachineLevers(); if (g.msg) toast(g.msg, 'ok'); return; }      // la leva scatta nella tacca
+  if (g && !g.done && g.type === 'tail') {
+    const t = S.ts, tipNow = t.baseTarget + 130 - t.qFront - t.ext, face = t.mode === 'center' ? centerSeat() : endX();
+    if (t.baseTarget > TS_PARK - 40) { t.baseTarget = TS_PARK; t.engaged = false; btnTail.textContent = 'Avvicina contropunta'; btnTail.classList.remove('on'); toast('Contropunta in fondo al bancale'); }
+    else if (tipNow - face < 40) { t.engaged = false; toggleTail(); if (t.engaged) toast('Contropunta appoggiata al pezzo e bloccata', 'ok'); }      // vicino al pezzo: si appoggia da sola
+    else { t.engaged = true; btnTail.textContent = 'Allontana contropunta'; btnTail.classList.add('on'); toast('Contropunta bloccata sul bancale: ora puoi usare il cannotto', 'ok'); }
+    return;
+  }
   if (!g || g.done || g.type !== 'piece') return;
   // dove è stato lasciato il pezzo?  centro del pezzo trasportato
   g.mesh.geometry.computeBoundingBox(); const c = g.mesh.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(g.mesh.matrix);
@@ -4970,7 +5022,7 @@ function vrInput(dt){
   if (hov !== vr.hover || now - vr.lastDraw > 150) { vr.hover = hov; vr.lastDraw = now; vrDraw(); vrNoCull(); }
 }
 $('btnVR').onclick = vrEnter;
-window.__vr = { scene, vr, vrDraw, vrPress, vrGo, vrAim, vrOpenPage, makeHandView, drawHand, grabStart, grabMove, grabEnd, grabTarget, handState, handGrip, handGrabPoint, takeOver, teleUpdate, teleViews, teleValid, vrTeleport, vrGoSpot, VR_SPOTS, spotG, camera, vrPanelNear, handsUpdate, vrShowDial, vrPlaceDial, vrCollect, VR_TABS };   // per le prove
+window.__vr = { scene, vr, vrDraw, vrPress, vrGo, vrAim, vrOpenPage, makeHandView, drawHand, grabStart, grabMove, grabEnd, grabTarget, handState, handGrip, handGrabPoint, takeOver, teleUpdate, teleViews, teleValid, vrTeleport, vrGoSpot, VR_SPOTS, spotG, camera, vrPanelNear, handsUpdate, vrShowDial, vrPlaceDial, vrCollect, VR_TABS, speedLevers, nortonLevers, tail, leverAngle, tailMinBase };   // per le prove
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) $('vrHint').innerHTML = '🥽 Visore pronto: premi il pulsante per entrare.'; }).catch(() => {});
 
 function joyCommand(line){
