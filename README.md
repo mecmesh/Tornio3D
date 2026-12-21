@@ -14,6 +14,7 @@ Ideato da **Federico Celli** · ISI Garfagnana · Laboratorio di macchine utensi
 - Comandarlo con un joystick o un controller Xbox (vedi [JOYSTICK.md](JOYSTICK.md)).
 - Usarlo in **realtà virtuale** con Meta Quest, con i controller o con le **mani**: prendi i volantini e li giri, prendi il pezzo e ne vedi il disegno quotato.
 - Spostarti nella stanza senza controller: per pochi passi cammini; per andare più lontano punti uno dei cerchi sul pavimento (mandrino, carro, contropunta, banco, tornio CNC) e fai il pizzico, oppure giri il **palmo in su**, punti con le dita dove vuoi andare e fai il pizzico (teletrasporto).
+- **Punta e aspetta**: con le mani basta puntare un pulsante, un volantino o un cerchio sul pavimento e tenere fermo circa 1 secondo (si riempie un anello), senza pizzico. Si può spegnere o cambiare il tempo d'attesa nella sezione *Vista* del simulatore.
 - Aprire il tornio CNC (simulatore del controllo in stile Haas) nella stessa stanza.
 
 ## Come si usa
@@ -30,7 +31,7 @@ Il manuale è in [Manuale-Tornio3D.pdf](Manuale-Tornio3D.pdf).
 
 - `index.html`: il programma (usa `lib/three-r170.js` e `haas/`).
 - `distribuzione/`: il file unico da dare agli studenti e gli script per Windows.
-- `versioni/`: tutte le versioni (V1 … V10).
+- `versioni/`: tutte le versioni (V1 … V11).
 - `crea-distribuzione.py`: ricrea `distribuzione/Tornio3D.html` da `index.html`.
 
 ## Licenza
