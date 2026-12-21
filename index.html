@@ -4207,9 +4207,13 @@ function vrHead(){
   d.y = 0; if (d.lengthSq() < 1e-6) d.set(0, 0, -1); d.normalize();
   return { p, d };
 }
-function vrPanelNear(){
-  const { p, d } = vrHead(), right = new THREE.Vector3(-d.z, 0, d.x);
-  vr.panel.position.copy(p).addScaledVector(d, 330).addScaledVector(right, 360).add(new THREE.Vector3(0, -430, 0));
+// sempre sulla destra, un po' discosto (ci si arriva con un passo): fuori dalla visuale mentre si lavora.
+// byRig: verso = dove guarda il punto di arrivo (cerchi fissi, ingresso); altrimenti dove guarda la testa
+function vrPanelNear(byRig){
+  const { p, d } = vrHead();
+  if (byRig) d.set(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), vr.rig.rotation.y);
+  const right = new THREE.Vector3(-d.z, 0, d.x);
+  vr.panel.position.copy(p).addScaledVector(d, 120).addScaledVector(right, 640).add(new THREE.Vector3(0, -400, 0));
   vr.panel.lookAt(p); vr.panelAway = 0;
 }
 function vrPlacePanel(where){
@@ -4451,7 +4455,7 @@ function vrOpenPage(key){                 // grilletto su un volantino o una lev
 }
 function vrGo(where){
   const p = VR_POS[where]; vr.where = where;
-  vr.rig.position.set(p[0], p[1], p[2]); vr.rig.rotation.set(0, p[3], 0); vrPanelNear();
+  vr.rig.position.set(p[0], p[1], p[2]); vr.rig.rotation.set(0, p[3], 0); vrPanelNear(true);
 }
 // ---- spostarsi senza controller: punti fissi sul pavimento e teletrasporto col palmo in su (per pochi passi basta camminare)
 // porta la testa in (x, z); rot = verso cui guardare (0 = verso il tornio, -π/2 = verso destra / il CNC), se non c'è resta com'è
@@ -4461,7 +4465,7 @@ function vrTeleport(x, z, rot){
   vr.rig.position.set(x - h.x, FLOOR_Y, z - h.z);
   const w = x > BENCH.x0 - 200 && x < CNC.x - 900 ? 'banco' : x <= BENCH.x0 - 200 ? 'tornio' : null;   // zona (per il pulsante VAI AL BANCO / TORNA AL TORNIO)
   if (w) vr.where = w;
-  vrPanelNear(); vrDraw();
+  vrPanelNear(rot !== undefined); vrDraw();
 }
 const VR_SPOTS = [
   { key:'mandrino',    nome:'MANDRINO',    x:-150,       z:650, rot:0 },
@@ -4925,11 +4929,12 @@ function vrInput(dt){
   if (vr.hold) { for (const c of vr.ctrl) if (c.userData.sel) { const a = vrAim(c); if (a && a.id === vr.hold.id) vr.hold.until = performance.now() + 150; }
     if (performance.now() > vr.hold.until) { vr.hold.it.up(); vr.hold = null; } }
   vrPlaceDial(Math.min(1, dt*6));
-  // se ti allontani camminando (più di 1,1 m) o il pannello ti resta alle spalle, dopo un attimo ti raggiunge
-  { const { p, d } = vrHead(), v = vr.panel.position.clone().sub(p); v.y = 0; const dist = v.length(), behind = dist > 1 && v.dot(d)/dist < -0.2;
+    // il pannello resta fermo finché non ti allontani camminando (più di 1,5 m): allora ti raggiunge, sempre sulla destra
+  { const { p } = vrHead(), v = vr.panel.position.clone().sub(p); v.y = 0;
     const busy = handState.some(st => st.grab);
-    vr.panelAway = !busy && (dist > 1100 || behind) ? (vr.panelAway || 0) + dt : 0;
-    if (vr.panelAway > 1.2 || (vr.panelFirst = (vr.panelFirst || 0) + dt) < 1.5) vrPanelNear(); }   // nei primi istanti si sistema sulla testa vera
+    vr.panelAway = !busy && v.length() > 1500 ? (vr.panelAway || 0) + dt : 0;
+    const first = (vr.panelFirst = (vr.panelFirst || 0) + dt) < 1.5;              // nei primi istanti si sistema sulla testa vera
+    if (vr.panelAway > 1.2 || first) vrPanelNear(first); }   // nei primi istanti si sistema sulla testa vera
   let aimSpot = null; for (const c of vr.ctrl) { const a = c.userData.aimed && vrAim(c); if (a && a.spot) aimSpot = a.spot; }
   for (const sp of VR_SPOTS) sp.ringMat.color.setHex(sp === aimSpot ? 0xffd54a : 0x22d3c5);
   const now = performance.now();
