@@ -4313,7 +4313,7 @@ function vrDraw(){
   }
   g.font = '22px Arial, sans-serif'; g.fillStyle = '#9fb0bf';
   g.fillText('Destro: levetta = carro/slitta · impugnatura = rapido · A = mandrino · B = emergenza · grilletto = premi', 24, 652);
-  if (!vr.page) { g.fillStyle = '#4dff88'; g.fillText('Punta col raggio un volantino o una leva del tornio (raggio verde) e premi il grilletto', 24, 620); g.fillStyle = '#9fb0bf'; }
+  if (!vr.page) { g.fillStyle = '#4dff88'; g.fillText('Punta un volantino, una leva o un cerchio sul pavimento (raggio verde) e premi · mano: palmo in su + pizzico = teletrasporto', 24, 620, 976); g.fillStyle = '#9fb0bf'; }
   g.fillText('Sinistro: levetta = cammina (premuta: azzera Z sulla faccia) · impugnatura = lento · X / Y = utensile', 24, 682);
   vrTex.needsUpdate = true;
 }
@@ -4345,6 +4345,83 @@ function vrGo(where){
   const p = VR_POS[where]; vr.where = where;
   vr.rig.position.set(p[0], p[1], p[2]); vr.rig.rotation.set(0, p[3], 0); vrPlacePanel(where);
 }
+// ---- spostarsi senza controller: punti fissi sul pavimento e teletrasporto col palmo in su (per pochi passi basta camminare)
+// porta la testa in (x, z); rot = verso cui guardare (0 = verso il tornio, -π/2 = verso destra / il CNC), se non c'è resta com'è
+function vrTeleport(x, z, rot){
+  if (rot !== undefined) vr.rig.rotation.y = rot;
+  const h = new THREE.Vector3(camera.position.x*1000, 0, camera.position.z*1000).applyAxisAngle(new THREE.Vector3(0, 1, 0), vr.rig.rotation.y);   // la testa rispetto al centro del "carrello"
+  vr.rig.position.set(x - h.x, FLOOR_Y, z - h.z);
+  const w = x > BENCH.x0 - 200 && x < CNC.x - 900 ? 'banco' : x <= BENCH.x0 - 200 ? 'tornio' : null;   // il pannello comandi segue la zona
+  if (w && w !== vr.where) { vr.where = w; vrPlacePanel(w); }
+  vrDraw();
+}
+const VR_SPOTS = [
+  { key:'mandrino',    nome:'MANDRINO',    x:-150,       z:650, rot:0 },
+  { key:'carro',       nome:'CARRO',       x:350,        z:760, rot:0 },
+  { key:'contropunta', nome:'CONTROPUNTA', x:960,        z:700, rot:0 },
+  { key:'banco',       nome:'BANCO',       x:BENCH_X,    z:600, rot:0 },
+  { key:'cnc',         nome:'TORNIO CNC',  x:CNC.x - 1000, z:760, rot:-Math.PI/2 },
+];
+const spotG = new THREE.Group(); spotG.visible = false; scene.add(spotG);
+const spotRingGeo = new THREE.RingGeometry(170, 210, 48), spotDiscGeo = new THREE.CircleGeometry(210, 48);
+for (const sp of VR_SPOTS) {
+  const g = new THREE.Group(); g.position.set(sp.x, FLOOR_Y + 4, sp.z); spotG.add(g);
+  const ringMat = new THREE.MeshBasicMaterial({ color:0x22d3c5, transparent:true, opacity:0.9, depthWrite:false });
+  const ring = new THREE.Mesh(spotRingGeo, ringMat); ring.rotation.x = -Math.PI/2; g.add(ring);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const c2 = cv.getContext('2d');
+  c2.fillStyle = 'rgba(10,30,40,0.55)'; c2.beginPath(); c2.arc(256, 256, 250, 0, 7); c2.fill();
+  c2.fillStyle = '#e9fffd'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.font = 'bold 64px Arial, sans-serif'; c2.fillText(sp.nome, 256, 230, 440);
+  c2.font = '40px Arial, sans-serif'; c2.fillStyle = '#9ff3ec'; c2.fillText('punta e pizzica', 256, 310);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const disc = new THREE.Mesh(spotDiscGeo, new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false }));
+  disc.rotation.x = -Math.PI/2; disc.rotation.z = sp.rot; disc.position.y = 1; g.add(disc);   // la scritta si legge arrivando
+  disc.userData.spot = sp; sp.ringMat = ringMat; sp.disc = disc;
+}
+function vrGoSpot(sp){ vrTeleport(sp.x, sp.z, sp.rot); toast('Sei al ' + sp.nome.toLowerCase(), 'ok'); }
+// dove si può andare col teletrasporto: dentro la stanza, non dentro le macchine o il banco
+function teleValid(x, z){
+  if (Math.abs(x) > 4200 || z < -380 || z > 4200) return false;
+  if (x > -560 && x < 1320 && z < 330) return false;                                       // tornio parallelo
+  if (x > BENCH.x0 - 80 && x < BENCH.x1 + 80 && z > BENCH.z0 - 80 && z < BENCH.z1 + 80) return false;   // banco
+  if (x > CNC.x - 520 && z > CNC.z - 1450 && z < CNC.z + 1850) return false;               // tornio CNC
+  return true;
+}
+// arco del teletrasporto (uno per mano): parte dal palmo e cade sul pavimento
+const TELE_N = 60;
+const teleViews = [0, 1].map(() => {
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TELE_N*3), 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0x22d3c5 })); line.frustumCulled = false; line.visible = false; scene.add(line);
+  const mark = new THREE.Mesh(new THREE.RingGeometry(110, 150, 40), new THREE.MeshBasicMaterial({ color:0x22d3c5, transparent:true, opacity:0.95, depthWrite:false }));
+  mark.rotation.x = -Math.PI/2; mark.frustumCulled = false; mark.visible = false; scene.add(mark);
+  return { line, mark, target:null, ok:false };
+});
+// palmo in su = modalità teletrasporto; le dita puntano dove andare; pizzico = vai.  Restituisce true se la mano è in modalità teletrasporto
+function teleUpdate(i, J, pinchStart){
+  const T = teleViews[i], st = handState[i];
+  const off = () => { T.line.visible = T.mark.visible = false; st.tele = false; return false; };
+  if (!J || !J.wrist || !J.wrist.q || st.grab) return off();
+  const q = J.wrist.q, palmN = new THREE.Vector3(0, -1, 0).applyQuaternion(q), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+  const on = st.tele ? palmN.y > 0.45 : palmN.y > 0.7;           // isteresi: non si spegne per un piccolo tremolio
+  if (!on) return off();
+  st.tele = true;
+  const k = J['middle-finger-metacarpal'] || J.wrist, o = k.p.clone();
+  const fy = Math.max(-0.6, fwd.y), dir = new THREE.Vector3(fwd.x, fy + 0.45, fwd.z).normalize(), v = dir.multiplyScalar(3000 + 3500*Math.min(1, (fy + 0.6)/0.9)), g = 9810;   // dita verso il basso = vicino, dritte = lontano (circa 1–4 m)
+  const pos = T.line.geometry.attributes.position; let n = 0, hit = null; const pt = o.clone(), vel = v.clone();
+  for (; n < TELE_N; n++) {
+    pos.setXYZ(n, pt.x, pt.y, pt.z);
+    if (pt.y <= FLOOR_Y) { hit = pt.clone(); hit.y = FLOOR_Y; n++; break; }
+    pt.addScaledVector(vel, 0.03); vel.y -= g*0.03;
+  }
+  pos.needsUpdate = true; T.line.geometry.setDrawRange(0, n); T.line.geometry.computeBoundingSphere();
+  T.ok = !!hit && teleValid(hit.x, hit.z); T.target = hit;
+  const col = T.ok ? 0x22d3c5 : 0xff4d4d; T.line.material.color.setHex(col); T.mark.material.color.setHex(col);
+  T.line.visible = true; T.mark.visible = !!hit; if (hit) T.mark.position.set(hit.x, FLOOR_Y + 6, hit.z);
+  if (pinchStart) {
+    if (T.ok) vrTeleport(hit.x, hit.z);
+    else toast(hit ? 'Lì non si può andare (macchina, banco o fuori dalla stanza)' : 'Punta il pavimento con le dita', 'bad');
+  }
+  return true;
+}
 // raggio del controller: punta il pannello (pulsanti) o il fungo di emergenza sulla macchina
 const vrRay = new THREE.Raycaster(), vrM = new THREE.Matrix4();
 function vrAim(c){
@@ -4357,6 +4434,7 @@ function vrAim(c){
   if (!vr.machList) { vr.machList = []; [apronWheel, apronCollar, crossWheel, crossCollar, compWheel, compCollar, feedLever, ...speedLevers, ...nortonLevers, cncG].forEach(o => o.traverse(m => { if (m.isMesh) vr.machList.push(m); })); }
   const hm = vrRay.intersectObjects(vr.machList, false)[0];
   if (hm) return { mach:machineKey(hm.object), dist:hm.distance };
+  if (spotG.visible) { const hs = vrRay.intersectObjects(VR_SPOTS.map(s => s.disc), false)[0]; if (hs) return { spot:hs.object.userData.spot, dist:hs.distance }; }
   return null;
 }
 // con il carrello scalato ×1000 il calcolo del campo visivo di three.js in VR sbaglia e scarterebbe tutto:
@@ -4368,7 +4446,7 @@ function vrSetup(){
     const c = renderer.xr.getController(i); vr.rig.add(c);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color:0xffd54a }));
     line.scale.z = 3; line.frustumCulled = false; c.add(line); c.userData.line = line;
-    c.addEventListener('selectstart', () => { if (c.userData.isHand && handBusy(i)) return; const a = vrAim(c); if (a && a.id) vrPress(a.id); else if (a && a.estop) emergency(); else if (a && a.mach) vrOpenPage(a.mach); });
+    c.addEventListener('selectstart', () => { if (c.userData.isHand && (handBusy(i) || handState[i].tele)) return; const a = vrAim(c); if (a && a.id) vrPress(a.id); else if (a && a.estop) emergency(); else if (a && a.mach) vrOpenPage(a.mach); else if (a && a.spot) vrGoSpot(a.spot); });
     vr.ctrl.push(c);
   }
   handsSetup();
@@ -4634,6 +4712,7 @@ function handsUpdate(dt){
     drawHand(st.view, J);
     if (c && c.userData.line) c.userData.line.visible = !st.grab && (!c.userData.isHand || !!c.userData.aimed);
     if (!J) {
+      teleUpdate(i, null);
       // controller: il pezzo / volantino afferrato segue il controller; il controller tocca anche il fungo
       if (st.grab && c) { const mat = c.matrixWorld.clone(), p = new THREE.Vector3().setFromMatrixPosition(mat);
         const gp = c.userData.src && c.userData.src.gamepad; grabMove(st.grab, p, mat, () => gp && gp.hapticActuators && gp.hapticActuators[0] && gp.hapticActuators[0].pulse(0.25, 15)); }
@@ -4646,6 +4725,7 @@ function handsUpdate(dt){
     const forced = handForceGrip && c.userData.src && c.userData.src.handedness === 'right';
     const pinch = st.pinch ? pd < 35 : pd < 18, fist = forced || handGrip(J, st.fist);
     const p = handGrabPoint(J), mat = handMatrix(J, p);
+    if (teleUpdate(i, J, pinch && !st.pinch)) { st.pinch = pinch; st.fist = fist; st.nearGrab = null; st.tipPrev = null; c.userData.line && (c.userData.line.visible = false); continue; }   // palmo in su: teletrasporto
     st.nearGrab = !st.grab && grabTarget(p) ? true : null;
     if ((pinch || fist) && !(st.pinch || st.fist) && !st.grab) st.grab = takeOver(i, p, mat) || grabStart('hand', p, mat);
     else if (st.grab && (pinch || fist)) grabMove(st.grab, p, mat);
@@ -4679,7 +4759,7 @@ async function vrEnter(){
   if (!vr.ctrl.length) vrSetup();
   vr.saved = { pos:camera.position.clone(), near:camera.near, far:camera.far };
   scene.add(vr.rig); vr.rig.add(camera); camera.position.set(0, 0, 0); camera.near = 0.02; camera.far = 40; camera.updateProjectionMatrix();
-  controls.enabled = false; vrGo('tornio'); vr.panel.visible = true; vr.on = true; vrNoCull(); vrDraw();
+  controls.enabled = false; vrGo('tornio'); vr.panel.visible = true; spotG.visible = true; vr.on = true; vrNoCull(); vrDraw();
   renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
   session.addEventListener('end', vrExit);
   session.addEventListener('selectstart', audioWake); session.addEventListener('squeezestart', audioWake);
@@ -4690,7 +4770,7 @@ async function vrEnter(){
 function vrExit(){
   handForceGrip = false; pieceTag.sp.visible = pieceTag.holding = false;
   for (const st of handState) { if (st.grab && st.grab.mesh) { scene.remove(st.grab.mesh); st.grab.srcObj.visible = true; } st.grab = null; if (st.view) st.view.g.visible = false; }
-  vr.on = false; vr.page = null; vr.panel.visible = false; vrRestoreCull();
+  vr.on = false; vr.page = null; vr.panel.visible = false; spotG.visible = false; for (const T of teleViews) T.line.visible = T.mark.visible = false; for (const st of handState) st.tele = false; vrRestoreCull();
   scene.add(camera); camera.position.copy(vr.saved.pos); camera.near = vr.saved.near; camera.far = vr.saved.far; camera.updateProjectionMatrix();
   controls.enabled = true; controls.update(); resize();
 }
@@ -4725,14 +4805,16 @@ function vrInput(dt){
   let hov = null;
   for (const c of vr.ctrl) {
     const a = vrAim(c); if (a && a.id) hov = a.id; c.userData.aimed = !!a;
-    if (c.userData.line) { c.userData.line.scale.z = a ? a.dist/1000 : 3; c.userData.line.material.color.setHex(a && (a.mach || a.estop) ? 0x4dff88 : 0xffd54a); }   // verde = comando cliccabile
+    if (c.userData.line) { c.userData.line.scale.z = a ? a.dist/1000 : 3; c.userData.line.material.color.setHex(a && (a.mach || a.estop || a.spot) ? 0x4dff88 : 0xffd54a); }   // verde = comando cliccabile
   }
   const hh = handsUpdate(dt); if (hh) hov = hh;
+  let aimSpot = null; for (const c of vr.ctrl) { const a = c.userData.aimed && vrAim(c); if (a && a.spot) aimSpot = a.spot; }
+  for (const sp of VR_SPOTS) sp.ringMat.color.setHex(sp === aimSpot ? 0xffd54a : 0x22d3c5);
   const now = performance.now();
   if (hov !== vr.hover || now - vr.lastDraw > 150) { vr.hover = hov; vr.lastDraw = now; vrDraw(); vrNoCull(); }
 }
 $('btnVR').onclick = vrEnter;
-window.__vr = { scene, vr, vrDraw, vrPress, vrGo, vrAim, vrOpenPage, makeHandView, drawHand, grabStart, grabMove, grabEnd, grabTarget, handState, handGrip, handGrabPoint, takeOver };   // per le prove
+window.__vr = { scene, vr, vrDraw, vrPress, vrGo, vrAim, vrOpenPage, makeHandView, drawHand, grabStart, grabMove, grabEnd, grabTarget, handState, handGrip, handGrabPoint, takeOver, teleUpdate, teleViews, teleValid, vrTeleport, vrGoSpot, VR_SPOTS, spotG, camera };   // per le prove
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) $('vrHint').innerHTML = '🥽 Visore pronto: premi il pulsante per entrare.'; }).catch(() => {});
 
 function joyCommand(line){
